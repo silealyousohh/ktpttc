@@ -66,7 +66,7 @@ body {
   height: 68px;
   background: linear-gradient(135deg, #09204a 0%, #10346d 50%, #1e3a8a 100%);
   color: #ffffff;
-  padding: 0 16px;
+  padding: 0 5vw;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -322,7 +322,7 @@ body:has(.trainer-portal-container) .stms-content-viewport,
 body:has(.admin-portal-container) .stms-content-viewport {
   width: 100%;
   max-width: 100%;
-  padding: 18px 14px 48px 14px;
+  padding: 18px 5vw 48px 5vw;
 }
 
 .sidebar-menu {
@@ -387,7 +387,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
   flex: 1;
   background: var(--bg-main);
   overflow-y: auto;
-  padding: 18px 14px 48px 14px;
+  padding: 18px 5vw 48px 5vw;
 }
 
 /* Header Banner inside Views */
@@ -4906,6 +4906,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
   .stms-modal-dialog > .modal-header-bar,
   .stms-modal-dialog > .stms-modal-header,
   .stms-modal-box > .stms-modal-header,
+  #addTimetableSlotModalBackdrop .stms-modal-window > div:first-child,
   .stms-modal-window > .modal-footer-bar,
   .stms-modal-window > .stms-modal-footer,
   .stms-modal-dialog > .modal-footer-bar,
@@ -4914,16 +4915,21 @@ body:has(.admin-portal-container) .stms-content-viewport {
   #addSubjectModalBackdrop .modal-footer-bar {
     border-radius: 0 !important;
     flex-shrink: 0 !important;
+    padding-left: 5vw !important;
+    padding-right: 5vw !important;
   }
 
   .stms-modal-body,
   .modal-body-scroll,
   #manageSubjectTypesModalBackdrop .modal-header-bar + div,
-  #addSubjectModalBackdrop form > div:first-child {
+  #addSubjectModalBackdrop form > div:first-child,
+  #slideViewerContainer > .stms-modal-header + div {
     max-height: none !important;
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto !important;
+    padding-left: 5vw !important;
+    padding-right: 5vw !important;
   }
 
   .stms-modal-window > form,
@@ -4932,12 +4938,21 @@ body:has(.admin-portal-container) .stms-content-viewport {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     overflow-y: auto;
+    padding-left: 5vw !important;
+    padding-right: 5vw !important;
+  }
+
+  #addSubjectModalBackdrop form {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
   }
 
   #printExportModal .stms-modal-window,
   #printExportTrainerModal .stms-modal-window {
     justify-content: center !important;
     align-items: center !important;
+    padding-left: 5vw !important;
+    padding-right: 5vw !important;
   }
 
   #printExportModal .stms-modal-window > div:last-child,
