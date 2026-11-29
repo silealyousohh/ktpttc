@@ -1691,21 +1691,21 @@ function renderDashboardView(container) {
                 <strong style="color:#0f172a; font-size:0.83rem;">គរុកោសល្យទូទៅ</strong>
                 <div style="font-size:0.74rem; color:#64748b;">បន្ទប់ ១០១ &bull; គ្រូឧទ្ទេសជំនាញ</div>
               </div>
-              <span style="font-size:0.75rem; font-weight:700; color:#2563eb; background:#eff6ff; padding:2px 8px; border-radius:4px;">07:00 - 09:00</span>
+              <span style="font-size:0.75rem; font-weight:700; color:#2563eb; background:#eff6ff; padding:2px 8px; border-radius:4px;">07:00 - 08:00</span>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #10b981; border-radius:6px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <strong style="color:#0f172a; font-size:0.83rem;">គណិតវិទ្យា</strong>
                 <div style="font-size:0.74rem; color:#64748b;">បន្ទប់ ១០១ &bull; គ្រូឧទ្ទេសជំនាញ</div>
               </div>
-              <span style="font-size:0.75rem; font-weight:700; color:#10b981; background:#ecfdf5; padding:2px 8px; border-radius:4px;">09:00 - 11:00</span>
+              <span style="font-size:0.75rem; font-weight:700; color:#10b981; background:#ecfdf5; padding:2px 8px; border-radius:4px;">08:00 - 09:00</span>
             </div>
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #f59e0b; border-radius:6px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
               <div>
                 <strong style="color:#0f172a; font-size:0.83rem;">ភាសាខ្មែរ</strong>
                 <div style="font-size:0.74rem; color:#64748b;">បន្ទប់ ១០១ &bull; គ្រូឧទ្ទេសជំនាញ</div>
               </div>
-              <span style="font-size:0.75rem; font-weight:700; color:#d97706; background:#fffbeb; padding:2px 8px; border-radius:4px;">13:00 - 15:00</span>
+              <span style="font-size:0.75rem; font-weight:700; color:#d97706; background:#fffbeb; padding:2px 8px; border-radius:4px;">13:00 - 14:00</span>
             </div>
           </div>
         </div>
@@ -3742,10 +3742,14 @@ let currentAdminTimetableDeliveryModeFilter = 'all'; // 'all', 'online', 'in-per
 const TIMETABLE_DAYS = ['ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍', 'អាទិត្យ'];
 
 const STANDARD_PERIODS = [
-  { id: 'p1', time: '07:00 - 09:00', label: '០៧:០០ - ០៩:០០ (ព្រឹក ម៉ោង ១)', shift: 'ព្រឹក' },
-  { id: 'p2', time: '09:00 - 11:00', label: '០៩:០០ - ១១:០០ (ព្រឹក ម៉ោង ២)', shift: 'ព្រឹក' },
-  { id: 'p3', time: '13:00 - 15:00', label: '១៣:០០ - ១៥:០០ (រសៀល ម៉ោង ៣)', shift: 'រសៀល' },
-  { id: 'p4', time: '15:00 - 17:00', label: '១៥:០០ - ១៧:០០ (រសៀល ម៉ោង ៤)', shift: 'រសៀល' }
+  { id: 'p1', time: '07:00 - 08:00', label: '០៧:០០ - ០៨:០០ (ព្រឹក ម៉ោង ១)', shift: 'ព្រឹក' },
+  { id: 'p2', time: '08:00 - 09:00', label: '០៨:០០ - ០៩:០០ (ព្រឹក ម៉ោង ២)', shift: 'ព្រឹក' },
+  { id: 'p3', time: '09:00 - 10:00', label: '០៩:០០ - ១០:០០ (ព្រឹក ម៉ោង ៣)', shift: 'ព្រឹក' },
+  { id: 'p4', time: '10:00 - 11:00', label: '១០:០០ - ១១:០០ (ព្រឹក ម៉ោង ៤)', shift: 'ព្រឹក' },
+  { id: 'p5', time: '13:00 - 14:00', label: '១៣:០០ - ១៤:០០ (រសៀល ម៉ោង ៥)', shift: 'រសៀល' },
+  { id: 'p6', time: '14:00 - 15:00', label: '១៤:០០ - ១៥:០០ (រសៀល ម៉ោង ៦)', shift: 'រសៀល' },
+  { id: 'p7', time: '15:00 - 16:00', label: '១៥:០០ - ១៦:០០ (រសៀល ម៉ោង ៧)', shift: 'រសៀល' },
+  { id: 'p8', time: '16:00 - 17:00', label: '១៦:០០ - ១៧:០០ (រសៀល ម៉ោង ៨)', shift: 'រសៀល' }
 ];
 
 function parsePeriodRange(periodStr) {
@@ -3791,11 +3795,17 @@ function normalizeTimetablesData(timetables) {
     'ថ្នាក់បឋម ១២+៤': 'ថ្នាក់ គ',
     'ថ្នាក់មត្តេយ្យ ១២+២': 'ថ្នាក់ ឃ'
   };
-  const legacyPeriodMap = {
-    '07:30 - 09:00': '07:00 - 09:00',
-    '09:15 - 10:45': '09:00 - 11:00',
-    '13:30 - 15:00': '13:00 - 15:00',
-    '15:15 - 16:45': '15:00 - 17:00'
+  const hourlySplitMap = {
+    '07:30 - 09:00': ['07:00 - 08:00', '08:00 - 09:00'],
+    '07:00 - 09:00': ['07:00 - 08:00', '08:00 - 09:00'],
+    '09:15 - 10:45': ['09:00 - 10:00', '10:00 - 11:00'],
+    '09:00 - 11:00': ['09:00 - 10:00', '10:00 - 11:00'],
+    '10:50 - 12:00': ['10:00 - 11:00'],
+    '13:30 - 15:00': ['13:00 - 14:00', '14:00 - 15:00'],
+    '13:00 - 15:00': ['13:00 - 14:00', '14:00 - 15:00'],
+    '15:15 - 16:45': ['15:00 - 16:00', '16:00 - 17:00'],
+    '15:00 - 17:00': ['15:00 - 16:00', '16:00 - 17:00'],
+    '16:50 - 18:00': ['16:00 - 17:00']
   };
 
   timetables.forEach(tt => {
@@ -3811,25 +3821,64 @@ function normalizeTimetablesData(timetables) {
       if (!dayEntry || !Array.isArray(dayEntry.slots)) return;
       const hasLateMorning = dayEntry.slots.some(s => s && s.period === '10:50 - 12:00');
       const hasLateAfternoon = dayEntry.slots.some(s => s && s.period === '16:50 - 18:00');
+      const expandedSlots = [];
+
+      // Normalize class names first and track existing single-hour periods per semester
+      const occupiedBySem = new Set();
       dayEntry.slots.forEach(slot => {
         if (!slot) return;
         if (slot.className && legacyClassMap[slot.className]) {
           slot.className = legacyClassMap[slot.className];
         }
-        if (slot.period) {
-          if (hasLateMorning && slot.period === '09:15 - 10:45') {
-            slot.period = '09:00 - 10:00';
-          } else if (slot.period === '10:50 - 12:00') {
-            slot.period = '10:00 - 11:00';
-          } else if (hasLateAfternoon && slot.period === '15:15 - 16:45') {
-            slot.period = '15:00 - 16:00';
-          } else if (slot.period === '16:50 - 18:00') {
-            slot.period = '16:00 - 17:00';
-          } else if (legacyPeriodMap[slot.period]) {
-            slot.period = legacyPeriodMap[slot.period];
-          }
+        const semKey = slot.semester || getSlotSemester(slot);
+        if (slot.period && !hourlySplitMap[slot.period]) {
+          occupiedBySem.add(`${semKey}::${slot.period}`);
         }
       });
+
+      dayEntry.slots.forEach(slot => {
+        if (!slot) return;
+        const p = (slot.period || '').trim();
+        let targets = null;
+        if (hasLateMorning && p === '09:15 - 10:45') {
+          targets = ['09:00 - 10:00'];
+        } else if (hasLateAfternoon && p === '15:15 - 16:45') {
+          targets = ['15:00 - 16:00'];
+        } else if (hourlySplitMap[p]) {
+          targets = hourlySplitMap[p];
+        }
+
+        if (!targets) {
+          expandedSlots.push(slot);
+          return;
+        }
+
+        const semKey = slot.semester || getSlotSemester(slot);
+        targets.forEach((targetPeriod, idx) => {
+          const key = `${semKey}::${targetPeriod}`;
+          if (idx > 0 && occupiedBySem.has(key)) return;
+          occupiedBySem.add(key);
+          if (idx === 0) {
+            slot.period = targetPeriod;
+            expandedSlots.push(slot);
+          } else {
+            expandedSlots.push({
+              ...slot,
+              id: `${slot.id || `slot-${Date.now()}`}-h${idx + 1}`,
+              period: targetPeriod
+            });
+          }
+        });
+      });
+
+      expandedSlots.sort((a, b) => {
+        const rA = parsePeriodRange(a.period);
+        const rB = parsePeriodRange(b.period);
+        if (rA && rB) return rA.startMin - rB.startMin;
+        return (a.period || '').localeCompare(b.period || '');
+      });
+
+      dayEntry.slots = expandedSlots;
     });
   });
 }
@@ -3984,7 +4033,7 @@ function getAllTimetableSlots(classFilter = 'all', dayFilter = 'all', semesterFi
           className: tb.className || 'ថ្នាក់រៀន',
           day: dNameClean,
           dayFull: d.day,
-          period: sl.period || '07:00 - 09:00',
+          period: sl.period || '07:00 - 08:00',
           subject: sl.subject || 'មុខវិជ្ជា',
           subjectCode: sl.subjectCode || '',
           trainer: sl.trainer || 'គ្រូឧទ្ទេស',
@@ -4219,105 +4268,149 @@ function generateStandardTimetableTemplate(className, targetSemester = null) {
     return subj && subj.trainer ? subj.trainer : (trainers[0]?.nameKh || 'យូសុះ ស៊ីលាល');
   }
 
-  // 1. Template for ឆមាសទី ១ (Semester 1) - Blended Model (Online Mon-Fri + In-Person Sat-Sun)
+  // 1. Template for ឆមាសទី ១ (Semester 1) - Blended Model (Online Mon-Fri + In-Person Sat-Sun), 1-Hour Slots
   const templateScheduleSem1 = {
     // -------------------------------------------------------------
     // អនឡាញ (Online - Monday to Friday) - 7 Subjects:
     // គរុកោសល្យ, ចិត្តវិទ្យាអប់រំ, ភាសាខ្មែរ, គណិតវិទ្យា, វិទ្យាសាស្ត្រ, សិក្សាសង្គម, ការស្រាវជ្រាវអប់រំ
     // -------------------------------------------------------------
     'ចន្ទ': [
-      { period: '07:00 - 09:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '09:00 - 11:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '13:00 - 15:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '15:00 - 17:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
+      { period: '07:00 - 08:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '08:00 - 09:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '09:00 - 10:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '10:00 - 11:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '13:00 - 14:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '14:00 - 15:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '15:00 - 16:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '16:00 - 17:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
     ],
     'អង្គារ': [
-      { period: '07:00 - 09:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '09:00 - 11:00', code: 'SOC-106', name: 'សិក្សាសង្គម', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '13:00 - 15:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '15:00 - 17:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
+      { period: '07:00 - 08:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '08:00 - 09:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '09:00 - 10:00', code: 'SOC-106', name: 'សិក្សាសង្គម', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '10:00 - 11:00', code: 'SOC-106', name: 'សិក្សាសង្គម', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '13:00 - 14:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '14:00 - 15:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '15:00 - 16:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '16:00 - 17:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
     ],
     'ពុធ': [
-      { period: '07:00 - 09:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '09:00 - 11:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '13:00 - 15:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '15:00 - 17:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
+      { period: '07:00 - 08:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '08:00 - 09:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '09:00 - 10:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '10:00 - 11:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '13:00 - 14:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '14:00 - 15:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '15:00 - 16:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '16:00 - 17:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
     ],
     'ព្រហស្បតិ៍': [
-      { period: '07:00 - 09:00', code: 'SOC-106', name: 'សិក្សាសង្គម', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '09:00 - 11:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '13:00 - 15:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '15:00 - 17:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
+      { period: '07:00 - 08:00', code: 'SOC-106', name: 'សិក្សាសង្គម', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '08:00 - 09:00', code: 'SOC-106', name: 'សិក្សាសង្គម', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '09:00 - 10:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '10:00 - 11:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '13:00 - 14:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '14:00 - 15:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '15:00 - 16:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '16:00 - 17:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
     ],
     'សុក្រ': [
-      { period: '07:00 - 09:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '09:00 - 11:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '13:00 - 15:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
-      { period: '15:00 - 17:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
+      { period: '07:00 - 08:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '08:00 - 09:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '09:00 - 10:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '10:00 - 11:00', code: 'MTH-104', name: 'គណិតវិទ្យា', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '13:00 - 14:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '14:00 - 15:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '15:00 - 16:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' },
+      { period: '16:00 - 17:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'អនឡាញ (Google Meet)', mode: 'online', notes: 'បង្រៀនអនឡាញ (ចន្ទ-សុក្រ)' }
     ],
 
     // -------------------------------------------------------------
-    // រៀនផ្ទាល់ (In-Person - Saturday & Sunday) - 12 Subjects:
-    // គរុកោសល្យ, ចិត្តវិទ្យាអប់រំ, ការវាយតម្លៃការសិក្សា, ICT, ភាសាខ្មែ, គណិត,
-    // វិទ្យាសាស្ត្រ, សិក្សាសង្គម, វិធីសាស្រ្តបង្រៀនភាសាខ្មែរ១, វិធីសាស្រ្តបង្រៀនគណិត១,
-    // កម្មសិក្សាគរុកោសល្យ១, ការស្រាវជ្រាវអប់រំ
+    // រៀនផ្ទាល់ (In-Person - Saturday & Sunday) - 12 Subjects, 1-Hour Slots
     // -------------------------------------------------------------
     'សៅរ៍': [
-      { period: '07:00 - 09:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
+      { period: '07:00 - 08:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
+      { period: '08:00 - 09:00', code: 'PED-101', name: 'គរុកោសល្យ', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
       { period: '09:00 - 10:00', code: 'PSY-102', name: 'ចិត្តវិទ្យាអប់រំ', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
       { period: '10:00 - 11:00', code: 'KHM-103', name: 'ភាសាខ្មែរ', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
-      { period: '13:00 - 15:00', code: 'TMK-110', name: 'វិធីសាស្រ្តបង្រៀនភាសាខ្មែរ១', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
+      { period: '13:00 - 14:00', code: 'TMK-110', name: 'វិធីសាស្រ្តបង្រៀនភាសាខ្មែរ១', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
+      { period: '14:00 - 15:00', code: 'TMK-110', name: 'វិធីសាស្រ្តបង្រៀនភាសាខ្មែរ១', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
       { period: '15:00 - 16:00', code: 'TMM-111', name: 'វិធីសាស្រ្តបង្រៀនគណិត១', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
       { period: '16:00 - 17:00', code: 'MTH-104', name: 'គណិត', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' }
     ],
     'អាទិត្យ': [
-      { period: '07:00 - 09:00', code: 'ICT-105', name: 'ICT', room: 'បន្ទប់កុំព្យូទ័រ', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅបន្ទប់ Lab KTPTTC' },
+      { period: '07:00 - 08:00', code: 'ICT-105', name: 'ICT', room: 'បន្ទប់កុំព្យូទ័រ', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅបន្ទប់ Lab KTPTTC' },
+      { period: '08:00 - 09:00', code: 'ICT-105', name: 'ICT', room: 'បន្ទប់កុំព្យូទ័រ', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅបន្ទប់ Lab KTPTTC' },
       { period: '09:00 - 10:00', code: 'ASM-108', name: 'ការវាយតម្លៃការសិក្សា', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
       { period: '10:00 - 11:00', code: 'SCI-105', name: 'វិទ្យាសាស្ត្រ', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
-      { period: '13:00 - 15:00', code: 'PRAC-112', name: 'កម្មសិក្សាគរុកោសល្យ១', room: 'សាលាអនុវត្តន៍', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលាអនុវត្តន៍' },
+      { period: '13:00 - 14:00', code: 'PRAC-112', name: 'កម្មសិក្សាគរុកោសល្យ១', room: 'សាលាអនុវត្តន៍', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលាអនុវត្តន៍' },
+      { period: '14:00 - 15:00', code: 'PRAC-112', name: 'កម្មសិក្សាគរុកោសល្យ១', room: 'សាលាអនុវត្តន៍', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលាអនុវត្តន៍' },
       { period: '15:00 - 16:00', code: 'RES-107', name: 'ការស្រាវជ្រាវអប់រំ', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' },
       { period: '16:00 - 17:00', code: 'SOC-106', name: 'សិក្សាសង្គម', room: 'បន្ទប់ ១០១', mode: 'in-person', notes: 'រៀនផ្ទាល់នៅសាលា (On-Campus)' }
     ]
   };
 
-  // 2. Template for ឆមាសទី ២ (Semester 2) - Practicum & Research Subjects
+  // 2. Template for ឆមាសទី ២ (Semester 2) - Practicum & Research Subjects, 1-Hour Slots
   const templateScheduleSem2 = {
     'ចន្ទ': [
-      { period: '07:00 - 09:00', code: 'RES-106', name: 'ការស្រាវជ្រាវសកម្មភាពក្នុងថ្នាក់រៀន (Action Research)', room: 'បន្ទប់ ១០១' },
-      { period: '09:00 - 11:00', code: 'COM-108', name: 'បច្ចេកវិទ្យាព័ត៌មានវិទ្យា និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' },
-      { period: '13:00 - 15:00', code: 'PRAC-107', name: 'ការចុះកម្មសិក្សាគរុកោសល្យនៅសាលាបឋម (Practicum)', room: 'សាលាអនុវត្តន៍' },
-      { period: '15:00 - 17:00', code: 'PRAC-107', name: 'ការចុះកម្មសិក្សាគរុកោសល្យនៅសាលាបឋម (Practicum)', room: 'សាលាអនុវត្តន៍' }
+      { period: '07:00 - 08:00', code: 'RES-106', name: 'ការស្រាវជ្រាវសកម្មភាពក្នុងថ្នាក់រៀន (Action Research)', room: 'បន្ទប់ ១០១' },
+      { period: '08:00 - 09:00', code: 'RES-106', name: 'ការស្រាវជ្រាវសកម្មភាពក្នុងថ្នាក់រៀន (Action Research)', room: 'បន្ទប់ ១០១' },
+      { period: '09:00 - 10:00', code: 'COM-108', name: 'បច្ចេកវិទ្យាព័ត៌មានវិទ្យា និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' },
+      { period: '10:00 - 11:00', code: 'COM-108', name: 'បច្ចេកវិទ្យាព័ត៌មានវិទ្យា និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' },
+      { period: '13:00 - 14:00', code: 'PRAC-107', name: 'ការចុះកម្មសិក្សាគរុកោសល្យនៅសាលាបឋម (Practicum)', room: 'សាលាអនុវត្តន៍' },
+      { period: '14:00 - 15:00', code: 'PRAC-107', name: 'ការចុះកម្មសិក្សាគរុកោសល្យនៅសាលាបឋម (Practicum)', room: 'សាលាអនុវត្តន៍' },
+      { period: '15:00 - 16:00', code: 'PRAC-107', name: 'ការចុះកម្មសិក្សាគរុកោសល្យនៅសាលាបឋម (Practicum)', room: 'សាលាអនុវត្តន៍' },
+      { period: '16:00 - 17:00', code: 'PRAC-107', name: 'ការចុះកម្មសិក្សាគរុកោសល្យនៅសាលាបឋម (Practicum)', room: 'សាលាអនុវត្តន៍' }
     ],
     'អង្គារ': [
-      { period: '07:00 - 09:00', code: 'PRAC-107', name: 'ការសង្កេត និងបង្រៀនសាកល្បងនៅសាលាបឋម', room: 'សាលាអនុវត្តន៍' },
-      { period: '09:00 - 11:00', code: 'PRAC-107', name: 'ការសង្កេត និងបង្រៀនសាកល្បងនៅសាលាបឋម', room: 'សាលាអនុវត្តន៍' },
-      { period: '13:00 - 15:00', code: 'RES-106', name: 'ការប្រមូលទិន្នន័យស្រាវជ្រាវក្នុងថ្នាក់រៀន', room: 'បន្ទប់ ១០១' },
-      { period: '15:00 - 17:00', code: 'COM-108', name: 'ការផលិតមាតិកាឌីជីថល និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' }
+      { period: '07:00 - 08:00', code: 'PRAC-107', name: 'ការសង្កេត និងបង្រៀនសាកល្បងនៅសាលាបឋម', room: 'សាលាអនុវត្តន៍' },
+      { period: '08:00 - 09:00', code: 'PRAC-107', name: 'ការសង្កេត និងបង្រៀនសាកល្បងនៅសាលាបឋម', room: 'សាលាអនុវត្តន៍' },
+      { period: '09:00 - 10:00', code: 'PRAC-107', name: 'ការសង្កេត និងបង្រៀនសាកល្បងនៅសាលាបឋម', room: 'សាលាអនុវត្តន៍' },
+      { period: '10:00 - 11:00', code: 'PRAC-107', name: 'ការសង្កេត និងបង្រៀនសាកល្បងនៅសាលាបឋម', room: 'សាលាអនុវត្តន៍' },
+      { period: '13:00 - 14:00', code: 'RES-106', name: 'ការប្រមូលទិន្នន័យស្រាវជ្រាវក្នុងថ្នាក់រៀន', room: 'បន្ទប់ ១០១' },
+      { period: '14:00 - 15:00', code: 'RES-106', name: 'ការប្រមូលទិន្នន័យស្រាវជ្រាវក្នុងថ្នាក់រៀន', room: 'បន្ទប់ ១០១' },
+      { period: '15:00 - 16:00', code: 'COM-108', name: 'ការផលិតមាតិកាឌីជីថល និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' },
+      { period: '16:00 - 17:00', code: 'COM-108', name: 'ការផលិតមាតិកាឌីជីថល និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' }
     ],
     'ពុធ': [
-      { period: '07:00 - 09:00', code: 'COM-108', name: 'បច្ចេកវិទ្យាព័ត៌មានវិទ្យា និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' },
-      { period: '09:00 - 11:00', code: 'RES-106', name: 'ការស្រាវជ្រាវសកម្មភាពក្នុងថ្នាក់រៀន', room: 'បន្ទប់ ១០១' },
-      { period: '13:00 - 15:00', code: 'PRAC-107', name: 'សិក្ខាសាលាគរុកោសល្យ និងឆ្លុះបញ្ចាំងការបង្រៀន', room: 'សាលប្រជុំ' },
-      { period: '15:00 - 17:00', code: 'PRAC-107', name: 'ការកែលម្អកិច្ចតែងការ និងវិធីសាស្ត្របង្រៀន', room: 'បន្ទប់ ១០១' }
+      { period: '07:00 - 08:00', code: 'COM-108', name: 'បច្ចេកវិទ្យាព័ត៌មានវិទ្យា និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' },
+      { period: '08:00 - 09:00', code: 'COM-108', name: 'បច្ចេកវិទ្យាព័ត៌មានវិទ្យា និងសារគមនាគមន៍', room: 'បន្ទប់កុំព្យូទ័រ' },
+      { period: '09:00 - 10:00', code: 'RES-106', name: 'ការស្រាវជ្រាវសកម្មភាពក្នុងថ្នាក់រៀន', room: 'បន្ទប់ ១០១' },
+      { period: '10:00 - 11:00', code: 'RES-106', name: 'ការស្រាវជ្រាវសកម្មភាពក្នុងថ្នាក់រៀន', room: 'បន្ទប់ ១០១' },
+      { period: '13:00 - 14:00', code: 'PRAC-107', name: 'សិក្ខាសាលាគរុកោសល្យ និងឆ្លុះបញ្ចាំងការបង្រៀន', room: 'សាលប្រជុំ' },
+      { period: '14:00 - 15:00', code: 'PRAC-107', name: 'សិក្ខាសាលាគរុកោសល្យ និងឆ្លុះបញ្ចាំងការបង្រៀន', room: 'សាលប្រជុំ' },
+      { period: '15:00 - 16:00', code: 'PRAC-107', name: 'ការកែលម្អកិច្ចតែងការ និងវិធីសាស្ត្របង្រៀន', room: 'បន្ទប់ ១០១' },
+      { period: '16:00 - 17:00', code: 'PRAC-107', name: 'ការកែលម្អកិច្ចតែងការ និងវិធីសាស្ត្របង្រៀន', room: 'បន្ទប់ ១០១' }
     ],
     'ព្រហស្បតិ៍': [
-      { period: '07:00 - 09:00', code: 'PRAC-107', name: 'ការបង្រៀនជាក់ស្តែងនៅសាលាបឋមសិក្សា', room: 'សាលាអនុវត្តន៍' },
-      { period: '09:00 - 11:00', code: 'PRAC-107', name: 'ការបង្រៀនជាក់ស្តែងនៅសាលាបឋមសិក្សា', room: 'សាលាអនុវត្តន៍' },
-      { period: '13:00 - 15:00', code: 'RES-106', name: 'ការវិភាគទិន្នន័យ និងរបកគំហើញស្រាវជ្រាវ', room: 'បន្ទប់ ១០១' },
-      { period: '15:00 - 17:00', code: 'COM-108', name: 'ជំនាញទំនាក់ទំនង និងបច្ចេកវិទ្យាព័ត៌មាន', room: 'បន្ទប់កុំព្យូទ័រ' }
+      { period: '07:00 - 08:00', code: 'PRAC-107', name: 'ការបង្រៀនជាក់ស្តែងនៅសាលាបឋមសិក្សា', room: 'សាលាអនុវត្តន៍' },
+      { period: '08:00 - 09:00', code: 'PRAC-107', name: 'ការបង្រៀនជាក់ស្តែងនៅសាលាបឋមសិក្សា', room: 'សាលាអនុវត្តន៍' },
+      { period: '09:00 - 10:00', code: 'PRAC-107', name: 'ការបង្រៀនជាក់ស្តែងនៅសាលាបឋមសិក្សា', room: 'សាលាអនុវត្តន៍' },
+      { period: '10:00 - 11:00', code: 'PRAC-107', name: 'ការបង្រៀនជាក់ស្តែងនៅសាលាបឋមសិក្សា', room: 'សាលាអនុវត្តន៍' },
+      { period: '13:00 - 14:00', code: 'RES-106', name: 'ការវិភាគទិន្នន័យ និងរបកគំហើញស្រាវជ្រាវ', room: 'បន្ទប់ ១០១' },
+      { period: '14:00 - 15:00', code: 'RES-106', name: 'ការវិភាគទិន្នន័យ និងរបកគំហើញស្រាវជ្រាវ', room: 'បន្ទប់ ១០១' },
+      { period: '15:00 - 16:00', code: 'COM-108', name: 'ជំនាញទំនាក់ទំនង និងបច្ចេកវិទ្យាព័ត៌មាន', room: 'បន្ទប់កុំព្យូទ័រ' },
+      { period: '16:00 - 17:00', code: 'COM-108', name: 'ជំនាញទំនាក់ទំនង និងបច្ចេកវិទ្យាព័ត៌មាន', room: 'បន្ទប់កុំព្យូទ័រ' }
     ],
     'សុក្រ': [
-      { period: '07:00 - 09:00', code: 'PRAC-107', name: 'ការបូកសរុប និងវាយតម្លៃកម្មសិក្សាប្រចាំសប្តាហ៍', room: 'សាលប្រជុំ' },
-      { period: '09:00 - 11:00', code: 'PRAC-107', name: 'ការពិភាក្សាជាមួយគ្រូណែនាំគរុកោសល្យ', room: 'បន្ទប់ ១០១' },
-      { period: '13:00 - 15:00', code: 'RES-106', name: 'ការចងក្រងរបាយការណ៍ស្រាវជ្រាវសកម្មភាព', room: 'បន្ទប់ ១០១' },
-      { period: '15:00 - 17:00', code: 'COM-108', name: 'ពិភាក្សាគរុកោសល្យ & បច្ចេកវិទ្យាឌីជីថល', room: 'សាលប្រជុំ' }
+      { period: '07:00 - 08:00', code: 'PRAC-107', name: 'ការបូកសរុប និងវាយតម្លៃកម្មសិក្សាប្រចាំសប្តាហ៍', room: 'សាលប្រជុំ' },
+      { period: '08:00 - 09:00', code: 'PRAC-107', name: 'ការបូកសរុប និងវាយតម្លៃកម្មសិក្សាប្រចាំសប្តាហ៍', room: 'សាលប្រជុំ' },
+      { period: '09:00 - 10:00', code: 'PRAC-107', name: 'ការពិភាក្សាជាមួយគ្រូណែនាំគរុកោសល្យ', room: 'បន្ទប់ ១០១' },
+      { period: '10:00 - 11:00', code: 'PRAC-107', name: 'ការពិភាក្សាជាមួយគ្រូណែនាំគរុកោសល្យ', room: 'បន្ទប់ ១០១' },
+      { period: '13:00 - 14:00', code: 'RES-106', name: 'ការចងក្រងរបាយការណ៍ស្រាវជ្រាវសកម្មភាព', room: 'បន្ទប់ ១០១' },
+      { period: '14:00 - 15:00', code: 'RES-106', name: 'ការចងក្រងរបាយការណ៍ស្រាវជ្រាវសកម្មភាព', room: 'បន្ទប់ ១០១' },
+      { period: '15:00 - 16:00', code: 'COM-108', name: 'ពិភាក្សាគរុកោសល្យ & បច្ចេកវិទ្យាឌីជីថល', room: 'សាលប្រជុំ' },
+      { period: '16:00 - 17:00', code: 'COM-108', name: 'ពិភាក្សាគរុកោសល្យ & បច្ចេកវិទ្យាឌីជីថល', room: 'សាលប្រជុំ' }
     ],
     'សៅរ៍': [
-      { period: '07:00 - 09:00', code: 'RES-106', name: 'ការសរសេរសារណាស្រាវជ្រាវសកម្មភាព', room: 'បន្ទប់ ១០១' },
-      { period: '09:00 - 11:00', code: 'PRAC-107', name: 'ការចែករំលែកបទពិសោធន៍បង្រៀននៅសាលាបឋម', room: 'សាលប្រជុំ KTPTTC' }
+      { period: '07:00 - 08:00', code: 'RES-106', name: 'ការសរសេរសារណាស្រាវជ្រាវសកម្មភាព', room: 'បន្ទប់ ១០១' },
+      { period: '08:00 - 09:00', code: 'RES-106', name: 'ការសរសេរសារណាស្រាវជ្រាវសកម្មភាព', room: 'បន្ទប់ ១០១' },
+      { period: '09:00 - 10:00', code: 'PRAC-107', name: 'ការចែករំលែកបទពិសោធន៍បង្រៀននៅសាលាបឋម', room: 'សាលប្រជុំ KTPTTC' },
+      { period: '10:00 - 11:00', code: 'PRAC-107', name: 'ការចែករំលែកបទពិសោធន៍បង្រៀននៅសាលាបឋម', room: 'សាលប្រជុំ KTPTTC' }
     ],
     'អាទិត្យ': [
-      { period: '07:00 - 09:00', code: 'COM-108', name: 'ការអនុវត្ត ICT & បច្ចេកវិទ្យាឌីជីថល', room: 'បន្ទប់កុំព្យូទ័រ' }
+      { period: '07:00 - 08:00', code: 'COM-108', name: 'ការអនុវត្ត ICT & បច្ចេកវិទ្យាឌីជីថល', room: 'បន្ទប់កុំព្យូទ័រ' },
+      { period: '08:00 - 09:00', code: 'COM-108', name: 'ការអនុវត្ត ICT & បច្ចេកវិទ្យាឌីជីថល', room: 'បន្ទប់កុំព្យូទ័រ' }
     ]
   };
 
@@ -4346,7 +4439,12 @@ function generateStandardTimetableTemplate(className, targetSemester = null) {
         deliveryMode: s.mode || (isOnlineDay ? 'online' : 'in-person')
       }));
       d.slots.push(...newSlots);
-      d.slots.sort((a, b) => (a.period || '').localeCompare(b.period || ''));
+      d.slots.sort((a, b) => {
+        const rA = parsePeriodRange(a.period);
+        const rB = parsePeriodRange(b.period);
+        if (rA && rB) return rA.startMin - rB.startMin;
+        return (a.period || '').localeCompare(b.period || '');
+      });
     }
   });
 
@@ -4945,7 +5043,7 @@ function submitSaveTimetableSlot() {
   const deliveryMode = document.getElementById('ttSlotMode')?.value || (['ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ'].includes(dClean) ? 'online' : 'in-person');
   let period = document.getElementById('ttSlotPeriod')?.value;
   if (period === 'custom') {
-    period = document.getElementById('ttSlotPeriodCustom')?.value || '07:00 - 09:00';
+    period = document.getElementById('ttSlotPeriodCustom')?.value || '07:00 - 08:00';
   }
   const subjCode = document.getElementById('ttSlotSubject')?.value;
   const subj = KTPTTC_ALL_SUBJECTS.find(s => s.code === subjCode);
@@ -11229,7 +11327,7 @@ function renderSystemFlowView(container) {
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>07:00</strong></td>
+                    <td><strong>07:00-08:00</strong></td>
                     <td class="tt-pedagogy">គរុកោសល្យ</td>
                     <td class="tt-pedagogy">គរុកោសល្យ</td>
                     <td class="tt-math">គណិតវិទ្យា</td>
@@ -11238,7 +11336,16 @@ function renderSystemFlowView(container) {
                     <td style="color:#94a3b8;">សម្រាក</td>
                   </tr>
                   <tr>
-                    <td><strong>09:00</strong></td>
+                    <td><strong>08:00-09:00</strong></td>
+                    <td class="tt-pedagogy">គរុកោសល្យ</td>
+                    <td class="tt-pedagogy">គរុកោសល្យ</td>
+                    <td class="tt-math">គណិតវិទ្យា</td>
+                    <td class="tt-pedagogy">គរុកោសល្យ</td>
+                    <td class="tt-pedagogy">អនុវត្ត</td>
+                    <td style="color:#94a3b8;">សម្រាក</td>
+                  </tr>
+                  <tr>
+                    <td><strong>09:00-10:00</strong></td>
                     <td class="tt-math">គណិតវិទ្យា</td>
                     <td class="tt-math">គណិតវិទ្យា</td>
                     <td class="tt-khmer">ភាសាខ្មែរ</td>
@@ -11247,7 +11354,16 @@ function renderSystemFlowView(container) {
                     <td style="color:#94a3b8;">សម្រាក</td>
                   </tr>
                   <tr>
-                    <td><strong>13:00</strong></td>
+                    <td><strong>10:00-11:00</strong></td>
+                    <td class="tt-math">គណិតវិទ្យា</td>
+                    <td class="tt-math">គណិតវិទ្យា</td>
+                    <td class="tt-khmer">ភាសាខ្មែរ</td>
+                    <td class="tt-pedagogy">គរុកោសល្យ</td>
+                    <td class="tt-pedagogy">អនុវត្ត</td>
+                    <td style="color:#94a3b8;">សម្រាក</td>
+                  </tr>
+                  <tr>
+                    <td><strong>13:00-14:00</strong></td>
                     <td class="tt-khmer">ភាសាខ្មែរ</td>
                     <td class="tt-khmer">ភាសាខ្មែរ</td>
                     <td class="tt-math">គណិតវិទ្យា</td>
@@ -11256,7 +11372,25 @@ function renderSystemFlowView(container) {
                     <td class="tt-ict">ICT</td>
                   </tr>
                   <tr>
-                    <td><strong>15:00</strong></td>
+                    <td><strong>14:00-15:00</strong></td>
+                    <td class="tt-khmer">ភាសាខ្មែរ</td>
+                    <td class="tt-khmer">ភាសាខ្មែរ</td>
+                    <td class="tt-math">គណិតវិទ្យា</td>
+                    <td class="tt-khmer">ភាសាខ្មែរ</td>
+                    <td class="tt-pedagogy">គរុកោសល្យ</td>
+                    <td class="tt-ict">ICT</td>
+                  </tr>
+                  <tr>
+                    <td><strong>15:00-16:00</strong></td>
+                    <td class="tt-psych">ចិត្តវិទ្យា</td>
+                    <td class="tt-pedagogy">គរុកោសល្យ</td>
+                    <td class="tt-khmer">ភាសាខ្មែរ</td>
+                    <td class="tt-math">គណិតវិទ្យា</td>
+                    <td class="tt-pedagogy">គរុកោសល្យ</td>
+                    <td class="tt-ict">ICT</td>
+                  </tr>
+                  <tr>
+                    <td><strong>16:00-17:00</strong></td>
                     <td class="tt-psych">ចិត្តវិទ្យា</td>
                     <td class="tt-pedagogy">គរុកោសល្យ</td>
                     <td class="tt-khmer">ភាសាខ្មែរ</td>
