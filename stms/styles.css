@@ -66,7 +66,7 @@ body {
   height: 68px;
   background: linear-gradient(135deg, #09204a 0%, #10346d 50%, #1e3a8a 100%);
   color: #ffffff;
-  padding: 0 24px;
+  padding: 0 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -322,7 +322,7 @@ body:has(.trainer-portal-container) .stms-content-viewport,
 body:has(.admin-portal-container) .stms-content-viewport {
   width: 100%;
   max-width: 100%;
-  padding: 24px 28px 60px 28px;
+  padding: 18px 14px 48px 14px;
 }
 
 .sidebar-menu {
@@ -387,7 +387,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
   flex: 1;
   background: var(--bg-main);
   overflow-y: auto;
-  padding: 24px 28px 60px 28px;
+  padding: 18px 14px 48px 14px;
 }
 
 /* Header Banner inside Views */
@@ -2744,7 +2744,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
   }
 
   /* Multi-Page 10 Portrait Cards per A4 Landscape Sheet (5 cols x 2 rows) */
-  body.printing-a4-id-cards > *:not(#batchIdCardsPrintSheet) {
+  body.printing-a4-id-cards>*:not(#batchIdCardsPrintSheet) {
     display: none !important;
   }
 
@@ -2827,7 +2827,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
   flex-direction: column;
   gap: 20px;
   width: 100%;
-  max-width: 1200px;
+  max-width: 100%;
   margin: 0 auto;
 }
 
