@@ -9139,7 +9139,7 @@ function renderTraineeRequestView(container) {
       <button class="btn btn-outline" onclick="navigateView('trainee-portal')">← ត្រឡប់ក្រោយ</button>
     </div>
 
-    <div style="background:#ffffff; border-radius:12px; border:1px solid var(--border-color); padding:24px; max-width:640px;">
+    <div style="background:#ffffff; border-radius:12px; border:1px solid var(--border-color); padding:24px; width:100%;">
       <form onsubmit="event.preventDefault(); submitTraineeProfileRequest();">
         <div style="margin-bottom:14px;">
           <label class="form-label">ព័ត៌មានដែលចង់ស្នើសុំកែប្រែ</label>
@@ -10173,7 +10173,7 @@ function renderBackupView(container) {
       </div>
     </div>
 
-    <div style="background:#ffffff; border-radius:12px; border:1px solid var(--border-color); padding:28px; max-width:600px;">
+    <div style="background:#ffffff; border-radius:12px; border:1px solid var(--border-color); padding:28px; width:100%;">
       <h3 style="color:#1e3a8a; margin-bottom:12px;"><i class="fas fa-download"></i> ទាញយកទិន្នន័យបម្រុងទុក (JSON Export)</h3>
       <p style="font-size:0.85rem; color:#64748b; margin-bottom:18px;">
         ទាញយកទិន្នន័យគរុនិស្សិត វត្តមាន ពិន្ទុ និងកាលវិភាគទាំងអស់ជារូបវន្ត JSON ដើម្បីរក្សាទុកក្នុងកុំព្យូទ័រ។

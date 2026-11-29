@@ -4870,3 +4870,97 @@ body:has(.admin-portal-container) .stms-content-viewport {
   border-bottom-left-radius: 12px;
   border-bottom-right-radius: 12px;
 }
+
+/* ==========================================================================
+   FULL-SCREEN PORTAL TABS, VIEWS & MODAL WORKSPACES
+   ========================================================================== */
+@media screen {
+  .stms-modal-backdrop {
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+  }
+
+  .stms-modal-window,
+  .stms-modal-dialog,
+  .stms-modal-box,
+  .stms-slide-viewer-dialog {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
+    min-height: 100vh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .stms-modal-window > .modal-header-bar,
+  .stms-modal-window > .stms-modal-header,
+  .stms-modal-dialog > .modal-header-bar,
+  .stms-modal-dialog > .stms-modal-header,
+  .stms-modal-box > .stms-modal-header,
+  .stms-modal-window > .modal-footer-bar,
+  .stms-modal-window > .stms-modal-footer,
+  .stms-modal-dialog > .modal-footer-bar,
+  .stms-modal-dialog > .stms-modal-footer,
+  .stms-modal-box > .stms-modal-footer,
+  #addSubjectModalBackdrop .modal-footer-bar {
+    border-radius: 0 !important;
+    flex-shrink: 0 !important;
+  }
+
+  .stms-modal-body,
+  .modal-body-scroll,
+  #manageSubjectTypesModalBackdrop .modal-header-bar + div,
+  #addSubjectModalBackdrop form > div:first-child {
+    max-height: none !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+
+  .stms-modal-window > form,
+  .stms-modal-dialog > form {
+    max-height: none !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto;
+  }
+
+  #printExportModal .stms-modal-window,
+  #printExportTrainerModal .stms-modal-window {
+    justify-content: center !important;
+    align-items: center !important;
+  }
+
+  #printExportModal .stms-modal-window > div:last-child,
+  #printExportTrainerModal .stms-modal-window > div:last-child {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+  }
+
+  #editStudentListContainer {
+    max-height: none !important;
+  }
+
+  .id-cards-a4-preview-scroll {
+    max-height: calc(100vh - 220px) !important;
+    min-height: 60vh;
+  }
+
+  .slide-deck-stage {
+    max-height: calc(100vh - 180px) !important;
+  }
+
+  .pdf-continuous-container {
+    max-height: calc(100vh - 140px) !important;
+  }
+}
