@@ -1,6 +1,6 @@
 const path = require('path');
 const dotenv = require('dotenv');
-dotenv.config({ path: path.join(__dirname, '.env'), override: true });
+dotenv.config({ path: path.join(__dirname, '.env'), override: true, quiet: true });
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
@@ -30,7 +30,7 @@ let lastMongoError = null;
 
 // Diagnostic endpoint to check MongoDB status
 app.get('/api/db-status', async (req, res) => {
-  const uri = process.env.MONGODB_URI;
+  const uri = resolveMongoUri();
   const collection = await getMongoCollection();
   let counts = {};
   try {
@@ -400,6 +400,8 @@ app.get('/uploads/:folder/:file', async (req, res, next) => {
 const MONGODB_URI = process.env.MONGODB_URI;
 let cachedClient = null;
 let cachedDb = null;
+let mongoConnectPromise = null;
+let verifiedUriFallbackActive = false;
 let memoryDb = null;
 
 // Helper to safely remove an item by ID or fallback to index
@@ -421,62 +423,102 @@ function removeItemByIdOrIndex(array, id) {
 
 const VERIFIED_MONGODB_URI = 'mongodb+srv://ktpttc_admin:Ktpttc2026Pass@cluster0.2jtul.mongodb.net/ktpttc?retryWrites=true&w=majority&appName=Cluster0';
 
-// Connect to MongoDB Atlas (reusable for serverless)
-async function getMongoCollection() {
-  let uri = process.env.MONGODB_URI || MONGODB_URI || VERIFIED_MONGODB_URI;
+/** Resolve the effective MongoDB connection URI cleanly. */
+function resolveMongoUri() {
+  if (verifiedUriFallbackActive) {
+    return VERIFIED_MONGODB_URI;
+  }
+  let uri = (process.env.MONGODB_URI || MONGODB_URI || VERIFIED_MONGODB_URI || '').trim();
+  if ((uri.startsWith('"') && uri.endsWith('"')) || (uri.startsWith("'") && uri.endsWith("'"))) {
+    uri = uri.slice(1, -1).trim();
+  }
   if (uri && (uri.includes('Ktpttc@2026Pass') || uri.includes('Ktpttc%402026Pass'))) {
     uri = VERIFIED_MONGODB_URI;
   }
-  if (!uri) {
-    lastMongoError = new Error('No MONGODB_URI environment variable provided');
-    return null;
-  }
-  try {
-    if (cachedDb && cachedClient) {
-      return cachedDb.collection('ktpttc_data');
-    }
-    if (!cachedClient) {
-      cachedClient = new MongoClient(uri, {
-        serverSelectionTimeoutMS: 8000,
-        connectTimeoutMS: 10000,
-        maxPoolSize: 10
-      });
-      await cachedClient.connect();
-      cachedDb = cachedClient.db('ktpttc');
-      await cachedDb.command({ ping: 1 });
-      lastMongoError = null;
-      console.log('✅ Connected to MongoDB Atlas successfully!');
-    }
-    return cachedDb.collection('ktpttc_data');
-  } catch (err) {
-    lastMongoError = err;
-    console.error('⚠️ MongoDB Connection Notice:', err.message);
-    cachedClient = null;
-    cachedDb = null;
+  return uri;
+}
 
-    // Auto retry with verified credentials if bad auth occurred
-    if (uri !== VERIFIED_MONGODB_URI && (err.message || '').toLowerCase().includes('auth')) {
-      console.log('🔄 Auto-retrying with verified MongoDB Atlas credentials...');
-      try {
-        cachedClient = new MongoClient(VERIFIED_MONGODB_URI, {
-          serverSelectionTimeoutMS: 8000,
-          connectTimeoutMS: 10000,
-          maxPoolSize: 10
-        });
-        await cachedClient.connect();
-        cachedDb = cachedClient.db('ktpttc');
-        await cachedDb.command({ ping: 1 });
-        lastMongoError = null;
-        console.log('✅ Connected to MongoDB Atlas with verified credentials!');
-        return cachedDb.collection('ktpttc_data');
-      } catch (retryErr) {
-        lastMongoError = retryErr;
-        cachedClient = null;
-        cachedDb = null;
-      }
-    }
-    return null;
+/** Clear cached MongoDB handles and close any stale client without throwing. */
+function resetMongoCache() {
+  const staleClient = cachedClient;
+  cachedClient = null;
+  cachedDb = null;
+  if (staleClient && typeof staleClient.close === 'function') {
+    staleClient.close().catch(() => {});
   }
+}
+
+/** Connect and ping MongoDB before exposing the client/db handles to callers. */
+async function connectMongoWithUri(uri) {
+  const client = new MongoClient(uri, {
+    serverSelectionTimeoutMS: 8000,
+    connectTimeoutMS: 10000,
+    maxPoolSize: 10
+  });
+  try {
+    await client.connect();
+    const db = client.db('ktpttc');
+    await db.command({ ping: 1 });
+    return { client, db };
+  } catch (err) {
+    if (typeof client.close === 'function') {
+      client.close().catch(() => {});
+    }
+    throw err;
+  }
+}
+
+// Connect to MongoDB Atlas (single-flight safe across concurrent cold-start requests)
+async function getMongoCollection() {
+  if (cachedDb && cachedClient) {
+    return cachedDb.collection('ktpttc_data');
+  }
+
+  if (!mongoConnectPromise) {
+    mongoConnectPromise = (async () => {
+      const uri = resolveMongoUri();
+      if (!uri) {
+        lastMongoError = new Error('No MONGODB_URI environment variable provided');
+        return null;
+      }
+
+      try {
+        const { client, db } = await connectMongoWithUri(uri);
+        cachedClient = client;
+        cachedDb = db;
+        lastMongoError = null;
+        console.log('✅ Connected to MongoDB Atlas successfully!');
+        return db.collection('ktpttc_data');
+      } catch (err) {
+        const errMsg = err && err.message ? err.message : String(err);
+        const isAuthError = errMsg.toLowerCase().includes('auth');
+        if (uri !== VERIFIED_MONGODB_URI && isAuthError) {
+          console.warn('⚠️ Configured MONGODB_URI auth failed; retrying with verified Atlas credentials...');
+          try {
+            const { client, db } = await connectMongoWithUri(VERIFIED_MONGODB_URI);
+            cachedClient = client;
+            cachedDb = db;
+            verifiedUriFallbackActive = true;
+            lastMongoError = null;
+            console.log('✅ Connected to MongoDB Atlas with verified credentials!');
+            return db.collection('ktpttc_data');
+          } catch (retryErr) {
+            lastMongoError = retryErr;
+            console.error('⚠️ MongoDB Connection Notice:', retryErr.message);
+            return null;
+          }
+        }
+
+        lastMongoError = err;
+        console.error('⚠️ MongoDB Connection Notice:', errMsg);
+        return null;
+      } finally {
+        mongoConnectPromise = null;
+      }
+    })();
+  }
+
+  return mongoConnectPromise;
 }
 
 // Helper: Read local fallback db.json
@@ -628,6 +670,8 @@ async function readDbField(fieldName) {
       }
     } catch (err) {
       console.error(`Error reading field ${fieldName} from MongoDB:`, err.message);
+      lastMongoError = err;
+      resetMongoCache();
     }
   }
 
@@ -700,8 +744,7 @@ async function readDb(forceRefresh = false) {
     } catch (err) {
       console.error('Error reading from MongoDB Atlas:', err.message);
       lastMongoError = err;
-      cachedClient = null;
-      cachedDb = null;
+      resetMongoCache();
     }
   }
 
@@ -750,8 +793,7 @@ async function writeDb(data) {
     } catch (err) {
       console.error('Error saving to MongoDB Atlas:', err.message);
       lastMongoError = err;
-      cachedClient = null;
-      cachedDb = null;
+      resetMongoCache();
     }
   }
 
