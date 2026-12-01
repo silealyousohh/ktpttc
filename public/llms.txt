@@ -1,0 +1,25 @@
+# Kratié Provincial Teacher Training Center (KTPTTC)
+
+> សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ — Official website and digital academic portal of Kratié Provincial Teacher Training Center (established 1990), a public teacher training institution in Kratié Province, Cambodia under the Ministry of Education, Youth and Sport (MoEYS).
+
+## Key Pages
+- [Home Portal](https://ktpttc.net/): Main institutional overview, vision & mission, CPD programs, news, and navigation.
+- [About KTPTTC](https://ktpttc.net/about): History since 1990, leadership/organizational structure, faculty, and educational mandate.
+- [CPD Training Programs](https://ktpttc.net/cpd): Continuing Professional Development and 12+2 / Bachelor+1 teacher training programs.
+- [Digital Library](https://ktpttc.net/library/): Public educational documents, textbooks, curriculum guides, and e-books.
+- [STMS Portal](https://ktpttc.net/stms/): Student & Teacher Management System for timetables, attendance, grades, and digital ID cards.
+- [Registration Form](https://ktpttc.net/add-student): Pre-service trainee and trainer enrollment form.
+- [Contact Us](https://ktpttc.net/contact): Campus location in Kratié City, telephone lines, email, and public inquiry form.
+- [Terms of Use](https://ktpttc.net/terms): Terms governing usage of KTPTTC public web portals and educational resources.
+- [Privacy Policy](https://ktpttc.net/privacy): Data privacy and protection policy for website visitors, trainees, and staff.
+
+## Agent & Machine-Readable Resources
+- [XML Sitemap](https://ktpttc.net/sitemap.xml): Canonical index of public pages on `ktpttc.net`.
+- [Robots & Content Signals](https://ktpttc.net/robots.txt): Crawl policy (`Content-Signal: search=yes, ai-train=no`).
+- [MCP Server Card](https://ktpttc.net/.well-known/mcp/server-card.json): SEP-1649 metadata and Streamable HTTP endpoint (`https://ktpttc.net/api/mcp`).
+- Markdown Content Negotiation: Send `Accept: text/markdown` to `https://ktpttc.net/` (and `/about`, `/contact`, `/terms`, `/privacy`) to receive a lightweight Markdown representation.
+
+## Contact Details
+- **Address**: Riverfront Road, Kratié Sangkat, Kratié City, Kratié Province, Cambodia (ផ្លូវមាត់ទន្លេ សង្កាត់ក្រចេះ ក្រុងក្រចេះ ខេត្តក្រចេះ)
+- **Phone**: +855 99 992 881 / +855 96 852 5956
+- **Email**: info@ktpttc.net

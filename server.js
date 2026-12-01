@@ -775,14 +775,141 @@ async function writeDb(data) {
   return true;
 }
 
-// Routes for HTML Pages
-app.get(['/', '/index.html'], (req, res) => {
+// Agent Readiness & Content Negotiation Helpers
+function setAgentLinkHeaders(res, selfUrl = 'https://ktpttc.net/') {
+  res.set('Link', [
+    '<https://ktpttc.net/llms.txt>; rel="alternate"; type="text/plain"; title="LLMs Directory"',
+    `<${selfUrl}>; rel="alternate"; type="text/markdown"`,
+    '<https://ktpttc.net/sitemap.xml>; rel="sitemap"; type="application/xml"',
+    '<https://ktpttc.net/.well-known/mcp/server-card.json>; rel="describedby"; type="application/json"'
+  ].join(', '));
+  res.set('Vary', 'Accept');
+}
+
+function prefersMarkdown(req) {
+  const accept = String(req.headers.accept || '').toLowerCase();
+  if (!accept.includes('text/markdown')) return false;
+  if (!accept.includes('text/html')) return true;
+  const best = req.accepts(['text/markdown', 'text/html']);
+  return best === 'text/markdown';
+}
+
+async function buildAgentMarkdown(routeKey) {
+  let db = {};
+  try { db = await readDb(); } catch (_) {}
+  const courses = Array.isArray(db.courses) && db.courses.length > 0 ? db.courses : DEFAULT_COURSES;
+  const booksCount = Array.isArray(db.books) ? db.books.length : 0;
+  const newsCount = Array.isArray(db.news) ? db.news.length : 0;
+
+  if (routeKey === 'about') {
+    return [
+      '# About Kratié Provincial Teacher Training Center (KTPTTC)',
+      '',
+      'សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ — Established in **1990** under the Ministry of Education, Youth and Sport (MoEYS), Cambodia.',
+      '',
+      '## Vision, Mission & Core Values',
+      '- **Vision**: To be a leading model teacher training center providing quality teacher education and human resource development.',
+      '- **Mission**: Enhance teacher training focused on pedagogy, practical teaching, digital technology, ethics, and innovation.',
+      '- **Core Values**: Professional conscience, excellence, integrity, resilience, and innovation.',
+      '',
+      '## Key Links',
+      '- [Home](https://ktpttc.net/) | [CPD Courses](https://ktpttc.net/cpd) | [Digital Library](https://ktpttc.net/library/) | [Contact](https://ktpttc.net/contact)'
+    ].join('\n');
+  }
+
+  if (routeKey === 'contact') {
+    return [
+      '# Contact Kratié Provincial Teacher Training Center (KTPTTC)',
+      '',
+      '- **Address**: Riverfront Road, Kratié Sangkat, Kratié City, Kratié Province, Cambodia (ផ្លូវមាត់ទន្លេ សង្កាត់ក្រចេះ ក្រុងក្រចេះ ខេត្តក្រចេះ)',
+      '- **Phone**: +855 99 992 881 | +855 96 852 5956',
+      '- **Email**: info@ktpttc.net',
+      '- **Telegram Bot**: https://t.me/ktpttc_bot',
+      '- **Facebook**: https://www.facebook.com/share/1KCQ6F5YD6/?mibextid=wwXIfr',
+      '- **YouTube**: https://www.youtube.com/@ktpttc'
+    ].join('\n');
+  }
+
+  if (routeKey === 'terms') {
+    return [
+      '# Terms of Use — KTPTTC',
+      '',
+      'Effective Date: 2026-12-01',
+      '',
+      'Access to `https://ktpttc.net/` educational portals, digital library resources, and STMS tools is provided for educational training, research, and institutional operations under MoEYS guidelines. Do not misuse credentials or perform unauthorized scraping of restricted admin endpoints (`/admin`, `/api/`).'
+    ].join('\n');
+  }
+
+  if (routeKey === 'privacy') {
+    return [
+      '# Privacy Policy — KTPTTC',
+      '',
+      'Effective Date: 2026-12-01',
+      '',
+      'KTPTTC collects only contact inquiry and enrollment information voluntarily submitted by visitors, trainees, or staff to administer academic programs and respond to inquiries. Inquiries may be directed to `info@ktpttc.net`.'
+    ].join('\n');
+  }
+
+  return [
+    '# Kratié Provincial Teacher Training Center (KTPTTC)',
+    '',
+    '> សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ — Official website and digital academic portal in Kratié Province, Cambodia (established 1990).',
+    '',
+    '## Key Institutional Facts',
+    '- **Organization**: Public Teacher Training Center under MoEYS Cambodia',
+    '- **Address**: Riverfront Road, Kratié Sangkat, Kratié City, Kratié Province',
+    '- **Contact**: +855 99 992 881 / +855 96 852 5956 | info@ktpttc.net',
+    `- **Published Catalog**: ${booksCount} Digital Library items, ${courses.length} CPD courses, ${newsCount} News articles`,
+    '',
+    '## Navigation & Portals',
+    '- [Home Portal](https://ktpttc.net/)',
+    '- [About KTPTTC](https://ktpttc.net/about)',
+    '- [CPD Training Courses](https://ktpttc.net/cpd)',
+    '- [Digital Library](https://ktpttc.net/library/)',
+    '- [Student & Teacher Management System (STMS)](https://ktpttc.net/stms/)',
+    '- [Student Enrollment](https://ktpttc.net/add-student)',
+    '- [Contact Us](https://ktpttc.net/contact)',
+    '- [Terms of Use](https://ktpttc.net/terms)',
+    '- [Privacy Policy](https://ktpttc.net/privacy)',
+    '',
+    '## Available CPD Courses',
+    ...courses.slice(0, 8).map(c => `- **${c.title || ''}** (${c.meta1 || ''}${c.meta2 ? ' • ' + c.meta2 : ''})`),
+    '',
+    '## Machine-Readable Endpoints',
+    '- [LLMs Guide](https://ktpttc.net/llms.txt)',
+    '- [XML Sitemap](https://ktpttc.net/sitemap.xml)',
+    '- [Robots Policy](https://ktpttc.net/robots.txt)',
+    '- [MCP Server Card](https://ktpttc.net/.well-known/mcp/server-card.json)'
+  ].join('\n');
+}
+
+function sendPublicHtmlOrMarkdown(req, res, fileRelPath, mdKey, canonicalUrl) {
+  setAgentLinkHeaders(res, canonicalUrl);
+  if (prefersMarkdown(req)) {
+    buildAgentMarkdown(mdKey)
+      .then(md => {
+        res.set('Content-Type', 'text/markdown; charset=utf-8');
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.send(md);
+      })
+      .catch(err => res.status(500).type('text/plain').send(err.message));
+    return;
+  }
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.set('Pragma', 'no-cache');
   res.set('Expires', '0');
-  const pubPath = path.join(__dirname, 'public', 'Public_Index.html');
-  if (fs.existsSync(pubPath)) return res.sendFile(pubPath);
-  res.sendFile(path.join(__dirname, 'Public_Index.html'));
+  const target = path.join(__dirname, 'public', fileRelPath);
+  if (fs.existsSync(target)) return res.sendFile(target);
+  const fallback = path.join(__dirname, 'public', 'Public_Index.html');
+  if (fs.existsSync(fallback)) return res.sendFile(fallback);
+  res.status(404).send('Page not found');
+}
+
+// Routes for HTML Pages
+app.get(['/', '/index.html'], (req, res, next) => {
+  const host = (req.headers.host || '').toLowerCase();
+  if (host.startsWith('stms.') || host.startsWith('stms:')) return next();
+  return sendPublicHtmlOrMarkdown(req, res, 'Public_Index.html', 'home', 'https://ktpttc.net/');
 });
 
 app.get(['/admin', '/admin/'], (req, res) => {
@@ -795,21 +922,27 @@ app.get(['/admin', '/admin/'], (req, res) => {
 });
 
 app.get(['/library', '/library/'], (req, res) => {
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.set('Pragma', 'no-cache');
-  res.set('Expires', '0');
-  const pubPath = path.join(__dirname, 'public', 'Public_Index.html');
-  if (fs.existsSync(pubPath)) return res.sendFile(pubPath);
-  res.sendFile(path.join(__dirname, 'Public_Index.html'));
+  return sendPublicHtmlOrMarkdown(req, res, 'Public_Index.html', 'library', 'https://ktpttc.net/library/');
 });
 
 app.get(['/cpd', '/cpd/'], (req, res) => {
-  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.set('Pragma', 'no-cache');
-  res.set('Expires', '0');
-  const pubPath = path.join(__dirname, 'public', 'Public_Index.html');
-  if (fs.existsSync(pubPath)) return res.sendFile(pubPath);
-  res.sendFile(path.join(__dirname, 'Public_Index.html'));
+  return sendPublicHtmlOrMarkdown(req, res, 'Public_Index.html', 'cpd', 'https://ktpttc.net/cpd');
+});
+
+app.get(['/about', '/about/'], (req, res) => {
+  return sendPublicHtmlOrMarkdown(req, res, 'about.html', 'about', 'https://ktpttc.net/about');
+});
+
+app.get(['/contact', '/contact/'], (req, res) => {
+  return sendPublicHtmlOrMarkdown(req, res, 'contact.html', 'contact', 'https://ktpttc.net/contact');
+});
+
+app.get(['/terms', '/terms/'], (req, res) => {
+  return sendPublicHtmlOrMarkdown(req, res, 'terms.html', 'terms', 'https://ktpttc.net/terms');
+});
+
+app.get(['/privacy', '/privacy/'], (req, res) => {
+  return sendPublicHtmlOrMarkdown(req, res, 'privacy.html', 'privacy', 'https://ktpttc.net/privacy');
 });
 
 app.get('/sitemap.xml', (req, res) => {
@@ -825,7 +958,169 @@ app.get('/robots.txt', (req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');
   const robotsPath = path.join(__dirname, 'public', 'robots.txt');
   if (fs.existsSync(robotsPath)) return res.sendFile(robotsPath);
-  res.send("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://ktpttc.net/sitemap.xml\n");
+  res.send("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nContent-Signal: search=yes, ai-train=no\n\nSitemap: https://ktpttc.net/sitemap.xml\n");
+});
+
+app.get('/llms.txt', (req, res) => {
+  res.set('Content-Type', 'text/plain; charset=utf-8');
+  res.set('Cache-Control', 'public, max-age=3600');
+  const llmsPath = path.join(__dirname, 'public', 'llms.txt');
+  if (fs.existsSync(llmsPath)) return res.sendFile(llmsPath);
+  res.status(404).send('llms.txt not found');
+});
+
+app.get('/.well-known/mcp/server-card.json', (req, res) => {
+  res.set('Content-Type', 'application/json; charset=utf-8');
+  res.set('Cache-Control', 'public, max-age=3600');
+  const cardPath = path.join(__dirname, 'public', '.well-known', 'mcp', 'server-card.json');
+  if (fs.existsSync(cardPath)) return res.sendFile(cardPath);
+  res.status(404).json({ error: 'MCP server card not found' });
+});
+
+app.get('/api/mcp', (req, res) => {
+  res.json({
+    name: 'ktpttc-public-mcp',
+    version: '1.0.0',
+    protocolVersion: '2025-06-18',
+    serverCard: 'https://ktpttc.net/.well-known/mcp/server-card.json',
+    transport: 'streamable-http',
+    capabilities: { tools: { listChanged: false }, resources: { subscribe: false, listChanged: false } }
+  });
+});
+
+app.post('/api/mcp', async (req, res) => {
+  const rpc = req.body || {};
+  const id = rpc.id !== undefined ? rpc.id : null;
+  const method = rpc.method;
+  const params = rpc.params || {};
+
+  if (method === 'notifications/initialized') {
+    return res.status(204).end();
+  }
+  if (method === 'ping') {
+    return res.json({ jsonrpc: '2.0', id, result: {} });
+  }
+  if (method === 'initialize') {
+    return res.json({
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: '2025-06-18',
+        capabilities: { tools: { listChanged: false }, resources: { subscribe: false, listChanged: false } },
+        serverInfo: { name: 'ktpttc-public-mcp', version: '1.0.0' }
+      }
+    });
+  }
+  if (method === 'tools/list') {
+    return res.json({
+      jsonrpc: '2.0',
+      id,
+      result: {
+        tools: [
+          {
+            name: 'get_school_overview',
+            description: 'Retrieve KTPTTC institutional information, location, contact details, and portal URLs.',
+            inputSchema: { type: 'object', properties: {} }
+          },
+          {
+            name: 'list_cpd_courses',
+            description: 'List available Continuing Professional Development (CPD) training courses at KTPTTC.',
+            inputSchema: { type: 'object', properties: {} }
+          },
+          {
+            name: 'search_library_books',
+            description: 'Search KTPTTC digital library books and educational documents by keyword.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                query: { type: 'string', description: 'Optional search keyword' },
+                limit: { type: 'number', description: 'Maximum items to return (default 20)' }
+              }
+            }
+          },
+          {
+            name: 'list_news',
+            description: 'List recent public news and announcements published by KTPTTC.',
+            inputSchema: {
+              type: 'object',
+              properties: { limit: { type: 'number', description: 'Maximum news items to return' } }
+            }
+          }
+        ]
+      }
+    });
+  }
+  if (method === 'tools/call') {
+    try {
+      const db = await readDb();
+      const name = params.name;
+      const args = params.arguments || {};
+      let output;
+      if (name === 'get_school_overview') {
+        output = {
+          name: 'សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ',
+          englishName: 'Kratié Provincial Teacher Training Center (KTPTTC)',
+          founded: '1990',
+          address: 'Riverfront Road, Kratié Sangkat, Kratié City, Kratié Province, Cambodia',
+          telephone: ['+855 99 992 881', '+855 96 852 5956'],
+          email: 'info@ktpttc.net',
+          urls: {
+            home: 'https://ktpttc.net/',
+            about: 'https://ktpttc.net/about',
+            cpd: 'https://ktpttc.net/cpd',
+            library: 'https://ktpttc.net/library/',
+            stms: 'https://ktpttc.net/stms/',
+            contact: 'https://ktpttc.net/contact',
+            terms: 'https://ktpttc.net/terms',
+            privacy: 'https://ktpttc.net/privacy'
+          }
+        };
+      } else if (name === 'list_cpd_courses') {
+        output = Array.isArray(db.courses) && db.courses.length > 0 ? db.courses : DEFAULT_COURSES;
+      } else if (name === 'search_library_books') {
+        const q = String(args.query || '').trim().toLowerCase();
+        const limit = Number(args.limit) > 0 ? Math.min(50, Number(args.limit)) : 20;
+        const books = Array.isArray(db.books) ? db.books : [];
+        output = books
+          .filter(b => !q || [b.title, b.author, b.category, b.grade, b.description].join(' ').toLowerCase().includes(q))
+          .slice(0, limit)
+          .map(b => ({ id: b.id, title: b.title, author: b.author, category: b.category, grade: b.grade }));
+      } else if (name === 'list_news') {
+        const limit = Number(args.limit) > 0 ? Math.min(30, Number(args.limit)) : 10;
+        output = (Array.isArray(db.news) ? db.news : []).slice(0, limit).map(n => ({ id: n.id, title: n.title, date: n.date }));
+      } else {
+        return res.json({ jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${name}` } });
+      }
+      return res.json({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: JSON.stringify(output, null, 2) }] } });
+    } catch (err) {
+      return res.json({ jsonrpc: '2.0', id, error: { code: -32603, message: err.message } });
+    }
+  }
+  if (method === 'resources/list') {
+    return res.json({
+      jsonrpc: '2.0',
+      id,
+      result: {
+        resources: [
+          { uri: 'https://ktpttc.net/llms.txt', name: 'KTPTTC LLMs Directory', mimeType: 'text/plain' },
+          { uri: 'https://ktpttc.net/sitemap.xml', name: 'KTPTTC Sitemap', mimeType: 'application/xml' }
+        ]
+      }
+    });
+  }
+  if (method === 'resources/read') {
+    const uri = String(params.uri || '');
+    if (uri.endsWith('/llms.txt')) {
+      const txt = fs.readFileSync(path.join(__dirname, 'public', 'llms.txt'), 'utf8');
+      return res.json({ jsonrpc: '2.0', id, result: { contents: [{ uri, mimeType: 'text/plain', text: txt }] } });
+    }
+    if (uri.endsWith('/sitemap.xml')) {
+      const xml = fs.readFileSync(path.join(__dirname, 'public', 'sitemap.xml'), 'utf8');
+      return res.json({ jsonrpc: '2.0', id, result: { contents: [{ uri, mimeType: 'application/xml', text: xml }] } });
+    }
+    return res.json({ jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource: ${uri}` } });
+  }
+  return res.json({ jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } });
 });
 
 // STMS (Student & Teacher Management System - KTPTTC)

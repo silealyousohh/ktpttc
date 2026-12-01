@@ -6,6 +6,9 @@
     <title>សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ | Official Website</title>
     <meta name="description" content="Kratié Provincial Teacher Training Center (KTPTTC) — Official portal for teacher training, Continuing Professional Development (CPD) courses, digital library, and academic management in Kratié Province, Cambodia.">
     <link rel="canonical" href="https://ktpttc.net/">
+    <link rel="alternate" type="text/markdown" href="https://ktpttc.net/">
+    <link rel="alternate" type="text/plain" href="https://ktpttc.net/llms.txt">
+    <link rel="sitemap" type="application/xml" href="https://ktpttc.net/sitemap.xml">
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">
@@ -13,7 +16,7 @@
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@type": "EducationalOrganization",
+      "@type": "Organization",
       "@id": "https://ktpttc.net/#organization",
       "name": "សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ",
       "alternateName": [
@@ -23,7 +26,7 @@
       "url": "https://ktpttc.net/",
       "logo": "https://ktpttc.net/ktpttc-logo.png",
       "image": "https://ktpttc.net/KTPTTC.png",
-      "description": "Kratié Provincial Teacher Training Center (KTPTTC) is a public teacher training institution in Kratié Province, Cambodia, offering pre-service teacher education, Continuing Professional Development (CPD) courses, a digital library, and the Student & Teacher Management System (STMS).",
+      "description": "Kratié Provincial Teacher Training Center (KTPTTC) is a public teacher training institution established in 1990 in Kratié Province, Cambodia, offering pre-service teacher education, Continuing Professional Development (CPD) courses, a digital library, and the Student & Teacher Management System (STMS).",
       "foundingDate": "1990",
       "email": "info@ktpttc.net",
       "telephone": [
@@ -37,9 +40,35 @@
         "addressRegion": "Kratié Province",
         "addressCountry": "KH"
       },
+      "contactPoint": [
+        {
+          "@type": "ContactPoint",
+          "contactType": "customer service",
+          "telephone": "+855 99 992 881",
+          "email": "info@ktpttc.net",
+          "availableLanguage": ["Khmer", "English"]
+        }
+      ],
+      "sameAs": [
+        "https://www.facebook.com/share/1KCQ6F5YD6/?mibextid=wwXIfr",
+        "https://t.me/ktpttc_bot",
+        "https://www.youtube.com/@ktpttc"
+      ]
+    },
+    {
+      "@type": "EducationalOrganization",
+      "@id": "https://ktpttc.net/#college",
+      "name": "Kratié Provincial Teacher Training Center (KTPTTC)",
+      "url": "https://ktpttc.net/",
       "parentOrganization": {
-        "@type": "GovernmentOrganization",
-        "name": "Ministry of Education, Youth and Sport (MoEYS)"
+        "@id": "https://ktpttc.net/#organization"
+      },
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Riverfront Road, Kratié Sangkat",
+        "addressLocality": "Kratié City",
+        "addressRegion": "Kratié Province",
+        "addressCountry": "KH"
       },
       "sameAs": [
         "https://www.facebook.com/share/1KCQ6F5YD6/?mibextid=wwXIfr",
@@ -55,10 +84,29 @@
       "publisher": {
         "@id": "https://ktpttc.net/#organization"
       },
-      "inLanguage": [
-        "km",
-        "en"
-      ]
+      "inLanguage": ["km", "en"]
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://ktpttc.net/#webpage",
+      "url": "https://ktpttc.net/",
+      "name": "សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ | Official Website",
+      "isPartOf": {
+        "@id": "https://ktpttc.net/#website"
+      },
+      "about": {
+        "@id": "https://ktpttc.net/#organization"
+      }
+    },
+    {
+      "@type": "Course",
+      "@id": "https://ktpttc.net/cpd#course",
+      "name": "Continuing Professional Development (CPD) & Teacher Training Programs",
+      "description": "Pre-service teacher training and CPD teacher capacity development programs offered at KTPTTC.",
+      "provider": {
+        "@id": "https://ktpttc.net/#organization"
+      },
+      "url": "https://ktpttc.net/cpd"
     }
   ]
 }
@@ -2447,7 +2495,8 @@ body.dark-mode .cpd-badge {
     overflow: hidden;
 }
 
-.page-header h1 {
+.page-header h1,
+.page-header h2 {
     font-size: 2.8rem;
     font-weight: 800;
     margin-bottom: 15px;
@@ -4205,25 +4254,25 @@ body.dark-mode .pagination-ellipsis {
                 </div>
                 
                 <nav class="nav-links" id="nav-links">
-                    <a href="#" class="nav-link active" data-page="home" onclick="navigateTo('home')" data-lang="navHome">ទំព័រដើម</a>
+                    <a href="/" class="nav-link active" data-page="home" onclick="event.preventDefault(); navigateTo('home')" data-lang="navHome">ទំព័រដើម</a>
                     
                     <div class="dropdown">
-                        <a href="#" class="nav-link dropdown-toggle" data-page="about" onclick="navigateTo('about')">
+                        <a href="/about" class="nav-link dropdown-toggle" data-page="about" onclick="event.preventDefault(); navigateTo('about')">
                             <span data-lang="navAbout">អំពីសាលា</span> <i class="fas fa-chevron-down dropdown-arrow" onclick="toggleMobileDropdown(event)"></i>
                         </a>
                         <div class="dropdown-menu">
-                            <a href="#" class="dropdown-item" onclick="navigateTo('about', 'history')" data-lang="navHistory">ប្រវត្តិសាលា</a>
-                            <a href="#" class="dropdown-item" onclick="navigateTo('about', 'structure')" data-lang="navStructure">រចនាសម្ព័ន្ធ</a>
-                            <a href="#" class="dropdown-item" onclick="navigateTo('about', 'team')" data-lang="navTeam">គណៈគ្រប់គ្រង</a>
-                            <a href="#" class="dropdown-item" onclick="navigateTo('about', 'staff')" data-lang="navStaff">បុគ្គលិក</a>
+                            <a href="/about#history" class="dropdown-item" onclick="event.preventDefault(); navigateTo('about', 'history')" data-lang="navHistory">ប្រវត្តិសាលា</a>
+                            <a href="/about#structure" class="dropdown-item" onclick="event.preventDefault(); navigateTo('about', 'structure')" data-lang="navStructure">រចនាសម្ព័ន្ធ</a>
+                            <a href="/about#team" class="dropdown-item" onclick="event.preventDefault(); navigateTo('about', 'team')" data-lang="navTeam">គណៈគ្រប់គ្រង</a>
+                            <a href="/about#staff" class="dropdown-item" onclick="event.preventDefault(); navigateTo('about', 'staff')" data-lang="navStaff">បុគ្គលិក</a>
                         </div>
                     </div>
                     
-                    <a href="#" class="nav-link" data-page="cpd" onclick="navigateTo('cpd')" data-lang="navCpd">វគ្គ CPD</a>
-                    <a href="#" class="nav-link" data-page="library" onclick="navigateTo('library')" data-lang="navLibrary">បណ្ណាល័យ</a>
-                    <a href="#" class="nav-link" data-page="images" onclick="navigateTo('images')" data-lang="navImages">រូបភាព</a>
-                    <a href="#" class="nav-link" data-page="videos" onclick="navigateTo('videos')" data-lang="navVideos">វីដេអូ</a>
-                    <a href="#" class="nav-link" data-page="contact" onclick="navigateTo('contact')" data-lang="navContact">ទំនាក់ទំនង</a>
+                    <a href="/cpd" class="nav-link" data-page="cpd" onclick="event.preventDefault(); navigateTo('cpd')" data-lang="navCpd">វគ្គ CPD</a>
+                    <a href="/library/" class="nav-link" data-page="library" onclick="event.preventDefault(); navigateTo('library')" data-lang="navLibrary">បណ្ណាល័យ</a>
+                    <a href="/#images" class="nav-link" data-page="images" onclick="event.preventDefault(); navigateTo('images')" data-lang="navImages">រូបភាព</a>
+                    <a href="/#videos" class="nav-link" data-page="videos" onclick="event.preventDefault(); navigateTo('videos')" data-lang="navVideos">វីដេអូ</a>
+                    <a href="/contact" class="nav-link" data-page="contact" onclick="event.preventDefault(); navigateTo('contact')" data-lang="navContact">ទំនាក់ទំនង</a>
                     
                     <div class="nav-social-links" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <a href="https://www.facebook.com/share/1KCQ6F5YD6/?mibextid=wwXIfr" target="_blank" class="nav-social-btn"><i class="fab fa-facebook-f"></i></a>
@@ -4273,6 +4322,7 @@ body.dark-mode .pagination-ellipsis {
 <!-- Vision & Mission Section -->
 <section class="vision-mission-section">
     <div class="container">
+        <h1 class="home-institution-h1" data-lang="schoolName" style="text-align: center; font-size: clamp(1.35rem, 2.2vw, 1.85rem); font-weight: 800; color: var(--primary-dark); margin: 0 0 8px 0;">សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ</h1>
         <h2 class="section-title" data-lang="visionMission">ចក្ខុវិស័យ និងបេសកកម្ម</h2>
         
         <div class="vm-grid">
@@ -4647,6 +4697,7 @@ body.dark-mode .pagination-ellipsis {
 <!-- Vision & Mission Section -->
 <section class="vision-mission-section">
     <div class="container">
+        <h2 class="home-institution-h1" data-lang="schoolName" style="text-align: center; font-size: clamp(1.35rem, 2.2vw, 1.85rem); font-weight: 800; color: var(--primary-dark); margin: 0 0 8px 0;">សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ</h2>
         <h2 class="section-title" data-lang="visionMission">ចក្ខុវិស័យ និងបេសកកម្ម</h2>
         
         <div class="vm-grid">
@@ -5006,7 +5057,7 @@ body.dark-mode .pagination-ellipsis {
 <!-- Page Header -->
 <div class="page-header">
     <div class="container">
-        <h1 data-lang="navAbout">អំពីសាលា</h1>
+        <h2 data-lang="navAbout">អំពីសាលា</h2>
         <p class="breadcrumbs">
             <a href="#" onclick="navigateTo('home')" data-lang="navHome">ទំព័រដើម</a> / 
             <span data-lang="navAbout">អំពីសាលា</span>
@@ -5075,7 +5126,7 @@ body.dark-mode .pagination-ellipsis {
         <!-- CPD Courses Page Content -->
         <div class="page-header">
             <div class="container">
-                <h1 data-lang="cpdTitle">វគ្គសិក្សា CPD ដែលមានរបស់យើង</h1>
+                <h2 data-lang="cpdTitle">វគ្គសិក្សា CPD ដែលមានរបស់យើង</h2>
                 <p class="breadcrumbs">
                     <a href="#" onclick="navigateTo('home')" data-lang="navHome">ទំព័រដើម</a> / 
                     <span data-lang="navCpd">វគ្គ CPD</span>
@@ -5104,7 +5155,7 @@ body.dark-mode .pagination-ellipsis {
 
 <div class="page-header">
     <div class="container">
-        <h1 data-lang="libraryTitle">បណ្ណាល័យឌីជីថល</h1>
+        <h2 data-lang="libraryTitle">បណ្ណាល័យឌីជីថល</h2>
         <p class="breadcrumbs">
             <a href="#" onclick="navigateTo('home')" data-lang="navHome">ទំព័រដើម</a> / 
             <span data-lang="navLibrary">បណ្ណាល័យ</span>
@@ -5180,7 +5231,7 @@ body.dark-mode .pagination-ellipsis {
     <template id="tpl-images">
         <div class="page-header">
             <div class="container">
-                <h1 data-lang="navImages">រូបភាព</h1>
+                <h2 data-lang="navImages">រូបភាព</h2>
                 <p class="breadcrumbs">
                     <a href="#" onclick="navigateTo('home')" data-lang="navHome">ទំព័រដើម</a> / 
                     <span data-lang="navImages">រូបភាព</span>
@@ -5210,7 +5261,7 @@ body.dark-mode .pagination-ellipsis {
     <template id="tpl-videos">
         <div class="page-header">
             <div class="container">
-                <h1 data-lang="navVideos">វីដេអូ</h1>
+                <h2 data-lang="navVideos">វីដេអូ</h2>
                 <p class="breadcrumbs">
                     <a href="#" onclick="navigateTo('home')" data-lang="navHome">ទំព័រដើម</a> / 
                     <span data-lang="navVideos">វីដេអូ</span>
@@ -5241,7 +5292,7 @@ body.dark-mode .pagination-ellipsis {
 
 <div class="page-header">
     <div class="container">
-        <h1 data-lang="contactUsTitle">ទំនាក់ទំនងមកយើង</h1>
+        <h2 data-lang="contactUsTitle">ទំនាក់ទំនងមកយើង</h2>
         <p class="breadcrumbs">
             <a href="#" onclick="navigateTo('home')" data-lang="navHome">ទំព័រដើម</a> / 
             <span data-lang="navContact">ទំនាក់ទំនង</span>
@@ -5285,7 +5336,7 @@ body.dark-mode .pagination-ellipsis {
         <div class="contact-form-section card">
             <h2 style="margin-bottom: 25px;" data-lang="contactUsTitle">ទំនាក់ទំនងមកយើង</h2>
             
-            <form id="contactForm">
+            <form id="contactForm" toolname="submit_contact_inquiry" tooldescription="Send an official contact inquiry message to Kratié Provincial Teacher Training Center (KTPTTC).">
                 <div class="form-group">
                     <label class="form-label" for="contactName" data-lang="fullName">ឈ្មោះពេញ</label>
                     <input type="text" id="contactName" name="name" class="form-control" required data-lang="fullName" placeholder="ឈ្មោះពេញ">
@@ -5349,11 +5400,13 @@ body.dark-mode .pagination-ellipsis {
             <div class="footer-col">
                 <h3 class="footer-title" data-lang="quickLinks">តំណរភ្ជាប់រហ័ស</h3>
                 <ul class="footer-links">
-                    <li><a href="#" onclick="navigateTo('home')"><i class="fas fa-angle-right"></i> <span data-lang="navHome">ទំព័រដើម</span></a></li>
-                    <li><a href="#" onclick="navigateTo('about')"><i class="fas fa-angle-right"></i> <span data-lang="navAbout">អំពីសាលា</span></a></li>
-                    <li><a href="#" onclick="navigateTo('cpd')"><i class="fas fa-angle-right"></i> <span data-lang="navCpd">វគ្គ CPD</span></a></li>
-                    <li><a href="#" onclick="navigateTo('library')"><i class="fas fa-angle-right"></i> <span data-lang="navLibrary">បណ្ណាល័យ</span></a></li>
-                    <li><a href="#" onclick="navigateTo('contact')"><i class="fas fa-angle-right"></i> <span data-lang="navContact">ទំនាក់ទំនង</span></a></li>
+                    <li><a href="/" onclick="event.preventDefault(); navigateTo('home')"><i class="fas fa-angle-right"></i> <span data-lang="navHome">ទំព័រដើម</span></a></li>
+                    <li><a href="/about" onclick="event.preventDefault(); navigateTo('about')"><i class="fas fa-angle-right"></i> <span data-lang="navAbout">អំពីសាលា</span></a></li>
+                    <li><a href="/cpd" onclick="event.preventDefault(); navigateTo('cpd')"><i class="fas fa-angle-right"></i> <span data-lang="navCpd">វគ្គ CPD</span></a></li>
+                    <li><a href="/library/" onclick="event.preventDefault(); navigateTo('library')"><i class="fas fa-angle-right"></i> <span data-lang="navLibrary">បណ្ណាល័យ</span></a></li>
+                    <li><a href="/contact" onclick="event.preventDefault(); navigateTo('contact')"><i class="fas fa-angle-right"></i> <span data-lang="navContact">ទំនាក់ទំនង</span></a></li>
+                    <li><a href="/terms"><i class="fas fa-angle-right"></i> <span>លក្ខខណ្ឌប្រើប្រាស់ (Terms)</span></a></li>
+                    <li><a href="/privacy"><i class="fas fa-angle-right"></i> <span>គោលការណ៍ឯកជនភាព (Privacy)</span></a></li>
                 </ul>
             </div>
             
@@ -5427,7 +5480,7 @@ body.dark-mode .pagination-ellipsis {
                         </div>
 
                         <!-- Book Title -->
-                        <h1 id="bookDetailTitle" style="font-size: 1.85rem; font-weight: 800; color: #f8fafc; line-height: 1.35; margin: 0 0 8px 0; word-break: break-word;">...</h1>
+                        <h2 id="bookDetailTitle" style="font-size: 1.85rem; font-weight: 800; color: #f8fafc; line-height: 1.35; margin: 0 0 8px 0; word-break: break-word;">...</h2>
 
                         <!-- Author -->
                         <div style="font-size: 1rem; color: #94a3b8; margin-bottom: 22px; display: flex; align-items: center; gap: 6px;">
@@ -9853,6 +9906,114 @@ function renderStructure(structureData) {
     html += '</div>';
     container.innerHTML = html;
 }
+
+// Register WebMCP tools for in-browser AI agents cleanly on page load
+(function registerKtpttcWebMcpTools() {
+    if (typeof navigator === 'undefined' || !navigator.modelContext || typeof navigator.modelContext.registerTool !== 'function') {
+        return;
+    }
+    var registered = false;
+    function registerAll() {
+        if (registered) return;
+        registered = true;
+        try {
+            navigator.modelContext.registerTool({
+                name: 'get_school_overview',
+                description: 'Get overview details, address, phone numbers, email, and key portals for Kratié Provincial Teacher Training Center (KTPTTC).',
+                inputSchema: { type: 'object', properties: {} },
+                execute: async function () {
+                    return {
+                        name: 'សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ',
+                        englishName: 'Kratié Provincial Teacher Training Center (KTPTTC)',
+                        founded: '1990',
+                        address: 'Riverfront Road, Kratié Sangkat, Kratié City, Kratié Province, Cambodia',
+                        phone: ['+855 99 992 881', '+855 96 852 5956'],
+                        email: 'info@ktpttc.net',
+                        portals: {
+                            home: 'https://ktpttc.net/',
+                            about: 'https://ktpttc.net/about',
+                            cpd: 'https://ktpttc.net/cpd',
+                            library: 'https://ktpttc.net/library/',
+                            stms: 'https://ktpttc.net/stms/',
+                            contact: 'https://ktpttc.net/contact'
+                        }
+                    };
+                }
+            });
+
+            navigator.modelContext.registerTool({
+                name: 'list_cpd_courses',
+                description: 'List Continuing Professional Development (CPD) and training courses published on KTPTTC.',
+                inputSchema: { type: 'object', properties: {} },
+                execute: async function () {
+                    var res = await fetch('/api/courses');
+                    var courses = await res.json();
+                    return { count: Array.isArray(courses) ? courses.length : 0, courses: courses };
+                }
+            });
+
+            navigator.modelContext.registerTool({
+                name: 'search_library_books',
+                description: 'Search the KTPTTC digital library catalog by title, category, or author keyword.',
+                inputSchema: {
+                    type: 'object',
+                    properties: {
+                        query: { type: 'string', description: 'Optional search keyword' },
+                        limit: { type: 'number', description: 'Max number of books to return (default 20)' }
+                    }
+                },
+                execute: async function (args) {
+                    var q = (args && args.query ? String(args.query) : '').trim().toLowerCase();
+                    var limit = args && Number(args.limit) > 0 ? Math.min(50, Number(args.limit)) : 20;
+                    var res = await fetch('/api/books');
+                    var books = await res.json();
+                    var filtered = (Array.isArray(books) ? books : []).filter(function (b) {
+                        if (!q) return true;
+                        var hay = [b.title, b.author, b.category, b.grade, b.description].join(' ').toLowerCase();
+                        return hay.indexOf(q) !== -1;
+                    }).slice(0, limit).map(function (b) {
+                        return { id: b.id, title: b.title, author: b.author, category: b.category, grade: b.grade };
+                    });
+                    return { count: filtered.length, books: filtered };
+                }
+            });
+
+            navigator.modelContext.registerTool({
+                name: 'submit_contact_inquiry',
+                description: 'Submit an official inquiry message to KTPTTC administration.',
+                inputSchema: {
+                    type: 'object',
+                    properties: {
+                        name: { type: 'string', description: 'Sender full name' },
+                        contact: { type: 'string', description: 'Phone number or email' },
+                        subject: { type: 'string', description: 'Message subject' },
+                        message: { type: 'string', description: 'Inquiry text' }
+                    },
+                    required: ['name', 'contact', 'message']
+                },
+                execute: async function (args) {
+                    var res = await fetch('/api/messages', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: args.name,
+                            contact: args.contact,
+                            subject: args.subject || 'Website Inquiry',
+                            message: args.message
+                        })
+                    });
+                    return await res.json();
+                }
+            });
+        } catch (e) {
+            console.warn('WebMCP tool registration notice:', e);
+        }
+    }
+    registerAll();
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', registerAll);
+    }
+})();
 </script>
 
 </body>

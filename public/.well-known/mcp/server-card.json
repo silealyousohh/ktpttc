@@ -1,0 +1,61 @@
+{
+  "serverInfo": {
+    "name": "ktpttc-public-mcp",
+    "title": "Kratié Provincial Teacher Training Center (KTPTTC) Public Information Server",
+    "version": "1.0.0"
+  },
+  "name": "ktpttc-public-mcp",
+  "version": "1.0.0",
+  "description": "Public read and inquiry Model Context Protocol server for Kratié Provincial Teacher Training Center (KTPTTC), providing school information, CPD training programs, digital library catalog search, and news.",
+  "protocolVersion": "2025-06-18",
+  "endpoint": "https://ktpttc.net/api/mcp",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://ktpttc.net/api/mcp"
+  },
+  "authentication": {
+    "required": false
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    },
+    "resources": {
+      "subscribe": false,
+      "listChanged": false
+    },
+    "prompts": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "name": "get_school_overview",
+      "description": "Retrieve KTPTTC institutional information, location, contact details, and portal URLs."
+    },
+    {
+      "name": "list_cpd_courses",
+      "description": "List available Continuing Professional Development (CPD) training courses at KTPTTC."
+    },
+    {
+      "name": "search_library_books",
+      "description": "Search KTPTTC digital library books and educational documents by keyword."
+    },
+    {
+      "name": "list_news",
+      "description": "List recent public news and announcements published by KTPTTC."
+    }
+  ],
+  "resources": [
+    {
+      "uri": "https://ktpttc.net/llms.txt",
+      "name": "KTPTTC LLMs Directory",
+      "mimeType": "text/plain"
+    },
+    {
+      "uri": "https://ktpttc.net/sitemap.xml",
+      "name": "KTPTTC XML Sitemap",
+      "mimeType": "application/xml"
+    }
+  ]
+}
