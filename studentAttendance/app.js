@@ -143,6 +143,10 @@
 
   function getApiBase() {
     if (window.location.protocol === 'file:') return '';
+    const host = (window.location.hostname || '').toLowerCase();
+    if (host.includes('ktpttc.net') || host.includes('ktpttc.com')) {
+      return 'https://ktpttc.net/api';
+    }
     return '/api';
   }
 

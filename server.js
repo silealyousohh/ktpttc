@@ -818,7 +818,12 @@ const STUDENT_ATTENDANCE_DIR = path.join(__dirname, 'studentAttendance');
 
 app.use((req, res, next) => {
   const host = (req.headers.host || '').toLowerCase();
-  if (host.startsWith('attendance.') || host.startsWith('attendance:')) {
+  if (
+    host.startsWith('stattendance.') ||
+    host.startsWith('stattendance:') ||
+    host.startsWith('attendance.') ||
+    host.startsWith('attendance:')
+  ) {
     if (req.path.startsWith('/api/') || req.path === '/api') {
       return next();
     }
