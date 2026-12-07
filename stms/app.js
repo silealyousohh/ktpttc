@@ -2012,7 +2012,7 @@ function renderTraineesView(container) {
               <th style="min-width: 160px;">ឈ្មោះឪពុក និង មុខរបរ</th>
               <th style="min-width: 160px;">ឈ្មោះម្តាយ និង មុខរបរ</th>
               <th style="min-width: 140px; text-align: center;">អាណាព្យាបាល និងមុខរបរ</th>
-              <th style="width: 130px; text-align: center;">លេខទូរស័ព្ទអាណាព្យាបាល</th>
+              <th style="width: 130px; text-align: center;">លេខទំនាក់ទំនង</th>
               <th style="width: 124px; text-align: center;">សកម្មភាព</th>
             </tr>
           </thead>
@@ -10575,7 +10575,7 @@ function resolveStudentImportColumns(h0 = [], h1 = []) {
     else if (t.includes('ភេទ') || t.includes('gender')) cols.gender = i;
     else if (t.includes('ថ្ងៃ') || (t.includes('កំណើត') && !t.includes('កន្លែង')) || t.includes('dob') || t.includes('birthdate')) cols.dob = i;
     else if (t.includes('អាយុ') || t === 'age') cols.age = i;
-    else if (t.includes('ទូរស័ព្ទ') || t.includes('phone') || t.includes('tel')) cols.phone = i;
+    else if (t.includes('ទំនាក់ទំនង') || t.includes('ទូរស័ព្ទ') || t.includes('phone') || t.includes('tel') || t.includes('contact')) cols.phone = i;
     else if (t.includes('គណនី') || t.includes('username')) cols.username = i;
     else if (t.includes('ពាក្យសម្ងាត់') || t.includes('password') || t.includes('pass')) cols.password = i;
     else if (t.includes('ទីកន្លែងកំណើត') || t.includes('កន្លែងកំណើត')) {
@@ -11270,7 +11270,7 @@ function downloadBulkImportTemplate(role, format = 'xlsx') {
   } else {
     // Official MoEYS Teacher Training Center standard 36-column template with multi-level headers
     const headers0 = [
-      'អត្តលេខ', 'ថ្នាក់', 'ក្រុម', 'ឈ្មោះ សិស្ស', 'ឈ្មោះសិស្សជាឡាតាំង', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'អាយុ', 'លេខទូរស័ព្ទអាណាព្យាបាល', 'ឈ្មោះគណនី', 'ពាក្យសម្ងាត់',
+      'អត្តលេខ', 'ថ្នាក់', 'ក្រុម', 'ឈ្មោះ សិស្ស', 'ឈ្មោះសិស្សជាឡាតាំង', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'អាយុ', 'លេខទំនាក់ទំនង', 'ឈ្មោះគណនី', 'ពាក្យសម្ងាត់',
       'ទីកន្លែងកំណើត', '', '', '',
       'អាស័យដ្ឋានបច្ចុប្បន្ន', '', '', '',
       'ស្ថានភាព និងអាហាររូបករណ៍', '', '', '', '', '', '',
@@ -11326,7 +11326,7 @@ function downloadBulkImportTemplate(role, format = 'xlsx') {
     }
 
     const csvHeaders = [
-      'អត្តលេខ', 'ថ្នាក់', 'ក្រុម', 'ឈ្មោះ សិស្ស', 'ឈ្មោះសិស្សជាឡាតាំង', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'អាយុ', 'លេខទូរស័ព្ទអាណាព្យាបាល', 'ឈ្មោះគណនី', 'ពាក្យសម្ងាត់',
+      'អត្តលេខ', 'ថ្នាក់', 'ក្រុម', 'ឈ្មោះ សិស្ស', 'ឈ្មោះសិស្សជាឡាតាំង', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'អាយុ', 'លេខទំនាក់ទំនង', 'ឈ្មោះគណនី', 'ពាក្យសម្ងាត់',
       'ខេត្តកំណើត', 'ស្រុកកំណើត', 'ឃុំកំណើត', 'ភូមិកំណើត',
       'ខេត្តបច្ចុប្បន្ន', 'ស្រុកបច្ចុប្បន្ន', 'ឃុំបច្ចុប្បន្ន', 'ភូមិបច្ចុប្បន្ន',
       'ឈ្មោះឪពុក', 'មុខរបរឪពុក', 'ឈ្មោះម្តាយ', 'មុខរបរម្តាយ'
