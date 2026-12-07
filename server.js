@@ -670,12 +670,12 @@ function invalidateDbCache(field = null) {
 }
 
 // Fast targeted read of a single field (downloads only few KB via MongoDB projection instead of full 7.6MB)
-async function readDbField(fieldName) {
+async function readDbField(fieldName, forceRefresh = false) {
   const now = Date.now();
-  if (fieldCache[fieldName] && (now - fieldCache[fieldName].time < FIELD_CACHE_TTL)) {
+  if (!forceRefresh && fieldCache[fieldName] && (now - fieldCache[fieldName].time < FIELD_CACHE_TTL)) {
     return fieldCache[fieldName].data;
   }
-  if (memoryDb && memoryDb[fieldName] !== undefined && (now - lastDbFetchTime < DB_CACHE_TTL)) {
+  if (!forceRefresh && memoryDb && memoryDb[fieldName] !== undefined && (now - lastDbFetchTime < DB_CACHE_TTL)) {
     return memoryDb[fieldName];
   }
 
@@ -1255,7 +1255,7 @@ let lastStmsFetchTime = 0;
 let stmsReadPromise = null;
 const STMS_CACHE_TTL = 30 * 1000; // 30 seconds
 
-async function fetchStmsStoreRecord() {
+async function fetchStmsStoreRecord(forceRefresh = false) {
   try {
     const collection = await getMongoCollection();
     if (collection) {
@@ -1270,7 +1270,7 @@ async function fetchStmsStoreRecord() {
     console.warn('MongoDB STMS read error:', e.message);
   }
 
-  if (stmsMemoryDb) return stmsMemoryDb;
+  if (!forceRefresh && stmsMemoryDb) return stmsMemoryDb;
 
   try {
     if (fs.existsSync(STMS_DB_FILE)) {
@@ -1284,7 +1284,7 @@ async function fetchStmsStoreRecord() {
   } catch (e) {
     console.warn('File STMS read error:', e.message);
   }
-  return null;
+  return stmsMemoryDb || null;
 }
 
 async function readStmsDb(forceRefresh = false) {
@@ -1295,22 +1295,142 @@ async function readStmsDb(forceRefresh = false) {
   if (!forceRefresh && stmsReadPromise) {
     return stmsReadPromise;
   }
-  const pending = fetchStmsStoreRecord().finally(() => {
+  const pending = fetchStmsStoreRecord(forceRefresh).finally(() => {
     if (stmsReadPromise === pending) stmsReadPromise = null;
   });
   if (!forceRefresh) stmsReadPromise = pending;
   return pending;
 }
 
+const STMS_TOMBSTONE_RULES = [
+  { type: 'trainees', arrayKey: 'trainees', tombstoneKey: 'deletedTraineeIds', getKey: x => x && x.id },
+  { type: 'users', arrayKey: 'users', tombstoneKey: 'deletedUserIds', getKey: x => x && (x.id || x.username) },
+  { type: 'books', arrayKey: 'books', tombstoneKey: 'deletedBookIds', getKey: x => x && x.id },
+  { type: 'lessons', arrayKey: 'lessons', tombstoneKey: 'deletedLessonIds', getKey: x => x && x.id },
+  { type: 'videoLessons', arrayKey: 'videoLessons', tombstoneKey: 'deletedVideoIds', getKey: x => x && x.id },
+  { type: 'assignments', arrayKey: 'assignments', tombstoneKey: 'deletedAssignmentIds', getKey: x => x && x.id },
+  { type: 'onlineClasses', arrayKey: 'onlineClasses', tombstoneKey: 'deletedOnlineClassIds', getKey: x => x && x.id },
+  { type: 'cohorts', arrayKey: 'cohorts', tombstoneKey: 'deletedCohortIds', getKey: x => x && x.id },
+  { type: 'subjects', arrayKey: 'subjects', tombstoneKey: 'deletedSubjectCodes', getKey: x => x && x.code }
+];
+
+function normalizeStmsKey(val) {
+  return String(val === null || val === undefined ? '' : val).trim().toLowerCase();
+}
+
+function collectIdSet(list) {
+  const set = new Set();
+  if (!Array.isArray(list)) return set;
+  list.forEach(item => {
+    const norm = normalizeStmsKey(item);
+    if (norm) set.add(norm);
+  });
+  return set;
+}
+
+function mergeUniqueKeys(baseList, extraList, clearList) {
+  const clearSet = collectIdSet(clearList);
+  const byNorm = new Map();
+  [...(Array.isArray(baseList) ? baseList : []), ...(Array.isArray(extraList) ? extraList : [])].forEach(raw => {
+    const str = String(raw === null || raw === undefined ? '' : raw).trim();
+    const norm = str.toLowerCase();
+    if (!norm || clearSet.has(norm)) return;
+    if (!byNorm.has(norm)) byNorm.set(norm, str);
+  });
+  return Array.from(byNorm.values());
+}
+
+function applyTombstoneFiltersToStore(store, existingStore = null, incomingClear = null) {
+  if (!store || typeof store !== 'object') return store;
+  const clearMap = (incomingClear && typeof incomingClear === 'object') ? incomingClear : {};
+
+  STMS_TOMBSTONE_RULES.forEach(rule => {
+    const mergedKeys = mergeUniqueKeys(
+      existingStore ? existingStore[rule.tombstoneKey] : [],
+      store[rule.tombstoneKey],
+      clearMap[rule.tombstoneKey]
+    );
+    store[rule.tombstoneKey] = mergedKeys;
+    const blocked = collectIdSet(mergedKeys);
+    if (Array.isArray(store[rule.arrayKey]) && blocked.size > 0) {
+      store[rule.arrayKey] = store[rule.arrayKey].filter(item => {
+        const k = normalizeStmsKey(rule.getKey(item));
+        return !k || !blocked.has(k);
+      });
+    }
+  });
+
+  store.deletedClasses = mergeUniqueKeys(
+    existingStore ? existingStore.deletedClasses : [],
+    store.deletedClasses,
+    clearMap.deletedClasses
+  );
+  if (Array.isArray(store.customClasses) && store.deletedClasses.length > 0) {
+    const blockedCls = new Set(store.deletedClasses.map(c => String(c || '').trim()));
+    store.customClasses = store.customClasses.filter(c => c && !blockedCls.has(String(c).trim()));
+  }
+
+  store.deletedTimetableSlotIds = mergeUniqueKeys(
+    existingStore ? existingStore.deletedTimetableSlotIds : [],
+    store.deletedTimetableSlotIds,
+    clearMap.deletedTimetableSlotIds
+  );
+  if (Array.isArray(store.timetables) && store.deletedTimetableSlotIds.length > 0) {
+    const blockedSlots = collectIdSet(store.deletedTimetableSlotIds);
+    store.timetables.forEach(tb => {
+      if (!tb || !Array.isArray(tb.days)) return;
+      tb.days.forEach(day => {
+        if (day && Array.isArray(day.slots)) {
+          day.slots = day.slots.filter(s => !s || !blockedSlots.has(normalizeStmsKey(s.id || s._id)));
+        }
+      });
+    });
+  }
+
+  return store;
+}
+
+async function persistStmsStore(mergedData) {
+  stmsMemoryDb = mergedData;
+  lastStmsFetchTime = Date.now();
+
+  const dir = path.dirname(STMS_DB_FILE);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(STMS_DB_FILE, JSON.stringify(mergedData, null, 2), 'utf8');
+
+  const collection = await getMongoCollection();
+  if (collection) {
+    await collection.updateOne(
+      { _id: 'stms_store' },
+      { $set: { _id: 'stms_store', data: mergedData, updatedAt: new Date().toISOString() } },
+      { upsert: true }
+    );
+  }
+}
+
 async function writeStmsDb(data) {
   try {
-    let mergedData = data;
+    let existing = null;
     try {
-      const existing = await readStmsDb();
+      existing = await readStmsDb();
+    } catch (_) {}
+
+    let mergedData = { ...(data || {}) };
+    const allowEmptyTrainees = Boolean(mergedData.allowEmptyTrainees);
+    const allowEmptyTrainers = Boolean(mergedData.allowEmptyTrainers);
+    const clearTombstones = mergedData.clearTombstones;
+    delete mergedData.allowEmptyTrainees;
+    delete mergedData.allowEmptyTrainers;
+    delete mergedData.clearTombstones;
+
+    try {
       if (existing && typeof existing === 'object') {
-        mergedData = { ...existing, ...data };
-        // Preserve trainees if incoming has none or fewer
-        if (Array.isArray(existing.trainees) && existing.trainees.length > 0) {
+        mergedData = { ...existing, ...mergedData };
+
+        if (allowEmptyTrainees && Array.isArray(data.trainees) && data.trainees.length === 0) {
+          mergedData.trainees = [];
+          mergedData.clearedTraineesAt = Date.now();
+        } else if (Array.isArray(existing.trainees) && existing.trainees.length > 0) {
           if (!Array.isArray(data.trainees) || data.trainees.length === 0) {
             mergedData.trainees = existing.trainees;
           } else {
@@ -1320,8 +1440,11 @@ async function writeStmsDb(data) {
             mergedData.trainees = Array.from(traineeMap.values());
           }
         }
-        // Preserve users if incoming has none
-        if (Array.isArray(existing.users) && existing.users.length > 0) {
+
+        if (allowEmptyTrainers && Array.isArray(data.users)) {
+          mergedData.users = data.users.filter(u => u && u.role !== 'trainer');
+          mergedData.clearedTrainersAt = Date.now();
+        } else if (Array.isArray(existing.users) && existing.users.length > 0) {
           if (!Array.isArray(data.users) || data.users.length === 0) {
             mergedData.users = existing.users;
           } else {
@@ -1331,32 +1454,14 @@ async function writeStmsDb(data) {
             mergedData.users = Array.from(userMap.values());
           }
         }
-        // Filter out any explicitly deleted subjects
-        if (Array.isArray(data.deletedSubjectCodes) && data.deletedSubjectCodes.length > 0) {
-          if (Array.isArray(mergedData.subjects)) {
-            mergedData.subjects = mergedData.subjects.filter(s => s && s.code && !data.deletedSubjectCodes.includes(s.code));
-          }
-        }
       }
     } catch (mergeErr) {
       console.warn('STMS merge warning:', mergeErr.message);
     }
 
-    stmsMemoryDb = mergedData;
-    lastStmsFetchTime = Date.now();
-
-    const dir = path.dirname(STMS_DB_FILE);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(STMS_DB_FILE, JSON.stringify(mergedData, null, 2), 'utf8');
-
-    const collection = await getMongoCollection();
-    if (collection) {
-      await collection.updateOne(
-        { _id: 'stms_store' },
-        { $set: { _id: 'stms_store', data: mergedData, updatedAt: new Date().toISOString() } },
-        { upsert: true }
-      );
-    }
+    applyTombstoneFiltersToStore(mergedData, existing, clearTombstones);
+    mergedData.updatedAt = new Date().toISOString();
+    await persistStmsStore(mergedData);
   } catch (e) {
     console.error('File STMS write error:', e.message);
   }
@@ -1364,6 +1469,7 @@ async function writeStmsDb(data) {
 
 app.get('/api/stms/data', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     const forceRefresh = Boolean(req.query && req.query.refresh === '1');
     const data = await readStmsDb(forceRefresh);
     res.json({ success: true, data: data || null });
@@ -1475,6 +1581,55 @@ app.post('/api/stms/sync', async (req, res) => {
   }
 });
 
+// Atomic STMS Delete Endpoint (persists immediately before browser reload and writes tombstones)
+app.post('/api/stms/delete', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const type = String(body.type || '').trim();
+    const ids = Array.isArray(body.ids) ? body.ids.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const deleteAll = Boolean(body.deleteAll);
+
+    if (!type || (!deleteAll && ids.length === 0)) {
+      return res.status(400).json({ success: false, message: 'Invalid delete payload' });
+    }
+
+    const existing = await readStmsDb(true);
+    const store = (existing && typeof existing === 'object') ? JSON.parse(JSON.stringify(existing)) : {};
+
+    if (deleteAll && type === 'trainees') {
+      const removedIds = (Array.isArray(store.trainees) ? store.trainees : []).map(t => t && t.id).filter(Boolean);
+      store.deletedTraineeIds = mergeUniqueKeys(store.deletedTraineeIds, removedIds);
+      store.trainees = [];
+      store.clearedTraineesAt = Date.now();
+    } else if (deleteAll && type === 'trainers') {
+      const users = Array.isArray(store.users) ? store.users : [];
+      const removedIds = users.filter(u => u && u.role === 'trainer').map(u => u.id || u.username).filter(Boolean);
+      store.deletedUserIds = mergeUniqueKeys(store.deletedUserIds, removedIds);
+      store.users = users.filter(u => u && u.role !== 'trainer');
+      store.clearedTrainersAt = Date.now();
+    } else if (type === 'classes') {
+      store.deletedClasses = mergeUniqueKeys(store.deletedClasses, ids);
+    } else if (type === 'timetables') {
+      store.deletedTimetableSlotIds = mergeUniqueKeys(store.deletedTimetableSlotIds, ids);
+    } else {
+      const targetType = type === 'trainers' ? 'users' : type;
+      const rule = STMS_TOMBSTONE_RULES.find(r => r.type === targetType);
+      if (!rule) {
+        return res.status(400).json({ success: false, message: `Unsupported delete type: ${type}` });
+      }
+      store[rule.tombstoneKey] = mergeUniqueKeys(store[rule.tombstoneKey], ids);
+    }
+
+    applyTombstoneFiltersToStore(store, existing);
+    store.updatedAt = new Date().toISOString();
+    await persistStmsStore(store);
+
+    res.json({ success: true, updatedAt: store.updatedAt });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 // STMS Authoritative Cross-Device Login Endpoint
 app.post('/api/stms/login', async (req, res) => {
   try {
@@ -1488,7 +1643,7 @@ app.post('/api/stms/login', async (req, res) => {
     const usernameLower = rawUsername.toLowerCase();
     const cleanPhone = rawUsername.replace(/\s+/g, '');
 
-    const data = await readStmsDb();
+    const data = await readStmsDb(true);
     if (!data || typeof data !== 'object') {
       return res.status(404).json({ success: false, message: 'ទិន្នន័យប្រព័ន្ធពុំទាន់ត្រូវបានដំឡើងរួចរាល់ឡើយ!' });
     }

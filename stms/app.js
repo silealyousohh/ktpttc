@@ -95,169 +95,429 @@ function getStmsApiUrl(endpoint) {
 }
 
 let isSyncingToServer = false;
+let queuedServerSync = false;
 let serverSyncTimeout = null;
+const STMS_PENDING_DELETES_KEY = 'ktpttc_stms_pending_deletes_v1';
+const STMS_PENDING_CLEARS_KEY = 'ktpttc_stms_pending_clears_v1';
+const STMS_PENDING_DELETE_TTL_MS = 20000;
 
-// Async Background Fetch from Server
+const STMS_RECONCILE_SPECS = [
+  { type: 'trainees', key: 'trainees', tombstoneKey: 'deletedTraineeIds', getKey: x => x && x.id },
+  { type: 'users', key: 'users', tombstoneKey: 'deletedUserIds', getKey: x => x && (x.id || x.username) },
+  { type: 'lessons', key: 'lessons', tombstoneKey: 'deletedLessonIds', getKey: x => x && x.id, preserveBlob: true },
+  { type: 'videoLessons', key: 'videoLessons', tombstoneKey: 'deletedVideoIds', getKey: x => x && x.id },
+  { type: 'assignments', key: 'assignments', tombstoneKey: 'deletedAssignmentIds', getKey: x => x && x.id, preserveBlob: true },
+  { type: 'onlineClasses', key: 'onlineClasses', tombstoneKey: 'deletedOnlineClassIds', getKey: x => x && x.id },
+  { type: 'cohorts', key: 'cohorts', tombstoneKey: 'deletedCohortIds', getKey: x => x && x.id },
+  { type: 'books', key: 'books', tombstoneKey: 'deletedBookIds', getKey: x => x && x.id, preserveBlob: true },
+  { type: 'subjects', key: 'subjects', tombstoneKey: 'deletedSubjectCodes', getKey: x => x && x.code }
+];
+
+function normalizeStmsKey(val) {
+  return String(val === null || val === undefined ? '' : val).trim().toLowerCase();
+}
+
+function getTombstoneKeyForType(type) {
+  if (type === 'trainers') return 'deletedUserIds';
+  if (type === 'classes') return 'deletedClasses';
+  if (type === 'timetables') return 'deletedTimetableSlotIds';
+  const spec = STMS_RECONCILE_SPECS.find(s => s.type === type);
+  return spec ? spec.tombstoneKey : '';
+}
+
+function readPendingDeleteEntries() {
+  try {
+    const raw = localStorage.getItem(STMS_PENDING_DELETES_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    const now = Date.now();
+    const active = Array.isArray(list) ? list.filter(e => e && (now - Number(e.ts || 0) < STMS_PENDING_DELETE_TTL_MS)) : [];
+    if (Array.isArray(list) && active.length !== list.length) {
+      localStorage.setItem(STMS_PENDING_DELETES_KEY, JSON.stringify(active));
+    }
+    return active;
+  } catch (e) {
+    return [];
+  }
+}
+
+function writePendingDeleteEntries(entries) {
+  try {
+    if (!entries || entries.length === 0) {
+      localStorage.removeItem(STMS_PENDING_DELETES_KEY);
+    } else {
+      localStorage.setItem(STMS_PENDING_DELETES_KEY, JSON.stringify(entries));
+    }
+  } catch (e) {}
+}
+
+function readPendingClearMap() {
+  try {
+    const raw = localStorage.getItem(STMS_PENDING_CLEARS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writePendingClearMap(map) {
+  try {
+    const clean = {};
+    Object.keys(map || {}).forEach(k => {
+      if (Array.isArray(map[k]) && map[k].length > 0) clean[k] = map[k];
+    });
+    if (Object.keys(clean).length === 0) {
+      localStorage.removeItem(STMS_PENDING_CLEARS_KEY);
+    } else {
+      localStorage.setItem(STMS_PENDING_CLEARS_KEY, JSON.stringify(clean));
+    }
+  } catch (e) {}
+}
+
+function mergeUniqueStmsKeys(baseList, extraList, clearList) {
+  const clearSet = new Set((Array.isArray(clearList) ? clearList : []).map(normalizeStmsKey).filter(Boolean));
+  const seen = new Map();
+  [...(Array.isArray(baseList) ? baseList : []), ...(Array.isArray(extraList) ? extraList : [])].forEach(raw => {
+    const str = String(raw === null || raw === undefined ? '' : raw).trim();
+    const norm = str.toLowerCase();
+    if (!norm || clearSet.has(norm)) return;
+    if (!seen.has(norm)) seen.set(norm, str);
+  });
+  return Array.from(seen.values());
+}
+
+function markDeletedStmsIds(tombstoneKey, ids) {
+  if (!stmsData || typeof stmsData !== 'object') return;
+  const cleanIds = (Array.isArray(ids) ? ids : [ids]).map(x => String(x === null || x === undefined ? '' : x).trim()).filter(Boolean);
+  if (cleanIds.length === 0) return;
+
+  stmsData[tombstoneKey] = mergeUniqueStmsKeys(stmsData[tombstoneKey], cleanIds);
+  const clearMap = readPendingClearMap();
+  if (Array.isArray(clearMap[tombstoneKey]) && clearMap[tombstoneKey].length > 0) {
+    const delSet = new Set(cleanIds.map(normalizeStmsKey));
+    clearMap[tombstoneKey] = clearMap[tombstoneKey].filter(k => !delSet.has(normalizeStmsKey(k)));
+    writePendingClearMap(clearMap);
+  }
+  applyTombstoneFiltersToLocalData(stmsData);
+}
+
+function unmarkDeletedStmsIds(tombstoneKey, ids) {
+  const cleanIds = (Array.isArray(ids) ? ids : [ids]).map(x => String(x === null || x === undefined ? '' : x).trim()).filter(Boolean);
+  if (cleanIds.length === 0) return;
+  const idSet = new Set(cleanIds.map(normalizeStmsKey));
+
+  if (stmsData && Array.isArray(stmsData[tombstoneKey])) {
+    stmsData[tombstoneKey] = stmsData[tombstoneKey].filter(k => !idSet.has(normalizeStmsKey(k)));
+  }
+
+  const pendingDeletes = readPendingDeleteEntries();
+  if (pendingDeletes.length > 0) {
+    const nextPending = pendingDeletes.map(entry => {
+      if (entry.tombstoneKey !== tombstoneKey) return entry;
+      const keptIds = (entry.ids || []).filter(k => !idSet.has(normalizeStmsKey(k)));
+      return keptIds.length > 0 || entry.deleteAll ? { ...entry, ids: keptIds, deleteAll: tombstoneKey === 'deletedTraineeIds' ? false : entry.deleteAll } : null;
+    }).filter(Boolean);
+    writePendingDeleteEntries(nextPending);
+  }
+
+  const clearMap = readPendingClearMap();
+  clearMap[tombstoneKey] = mergeUniqueStmsKeys(clearMap[tombstoneKey], cleanIds);
+  writePendingClearMap(clearMap);
+}
+
+function collectPendingDeleteIdsMap() {
+  const map = {};
+  let pendingClearAllTrainees = false;
+  let pendingClearAllTrainers = false;
+  readPendingDeleteEntries().forEach(entry => {
+    if (entry.deleteAll && entry.type === 'trainees') pendingClearAllTrainees = true;
+    if (entry.deleteAll && entry.type === 'trainers') pendingClearAllTrainers = true;
+    if (entry.tombstoneKey && Array.isArray(entry.ids) && entry.ids.length > 0) {
+      map[entry.tombstoneKey] = mergeUniqueStmsKeys(map[entry.tombstoneKey], entry.ids);
+    }
+  });
+  return { map, pendingClearAllTrainees, pendingClearAllTrainers };
+}
+
+function applyTombstoneFiltersToLocalData(store) {
+  if (!store || typeof store !== 'object') return store;
+  const pending = collectPendingDeleteIdsMap();
+  const clearMap = readPendingClearMap();
+
+  STMS_RECONCILE_SPECS.forEach(spec => {
+    const mergedKeys = mergeUniqueStmsKeys(
+      store[spec.tombstoneKey],
+      pending.map[spec.tombstoneKey],
+      clearMap[spec.tombstoneKey]
+    );
+    store[spec.tombstoneKey] = mergedKeys;
+    const blocked = new Set(mergedKeys.map(normalizeStmsKey));
+    if (Array.isArray(store[spec.key]) && blocked.size > 0) {
+      store[spec.key] = store[spec.key].filter(item => {
+        const k = normalizeStmsKey(spec.getKey(item));
+        return !k || !blocked.has(k);
+      });
+    }
+  });
+
+  if (pending.pendingClearAllTrainees) store.trainees = [];
+  if (pending.pendingClearAllTrainers && Array.isArray(store.users)) {
+    store.users = store.users.filter(u => u && u.role !== 'trainer');
+  }
+
+  store.deletedClasses = mergeUniqueStmsKeys(
+    store.deletedClasses,
+    pending.map.deletedClasses,
+    clearMap.deletedClasses
+  );
+  if (store.deletedClasses.length > 0) {
+    const blockedCls = new Set(store.deletedClasses.map(c => String(c || '').trim()));
+    if (Array.isArray(store.customClasses)) {
+      store.customClasses = store.customClasses.filter(c => c && !blockedCls.has(String((c && c.name) || c || '').trim()));
+    }
+    if (Array.isArray(store.cohorts)) {
+      store.cohorts.forEach(cohort => {
+        if (cohort && Array.isArray(cohort.classes)) {
+          cohort.classes = cohort.classes.filter(cls => !blockedCls.has(String(cls || '').trim()));
+        }
+      });
+    }
+  }
+
+  store.deletedTimetableSlotIds = mergeUniqueStmsKeys(
+    store.deletedTimetableSlotIds,
+    pending.map.deletedTimetableSlotIds,
+    clearMap.deletedTimetableSlotIds
+  );
+  if (Array.isArray(store.timetables) && store.deletedTimetableSlotIds.length > 0) {
+    const blockedSlots = new Set(store.deletedTimetableSlotIds.map(normalizeStmsKey));
+    store.timetables.forEach(tb => {
+      if (!tb || !Array.isArray(tb.days)) return;
+      tb.days.forEach(d => {
+        if (d && Array.isArray(d.slots)) {
+          d.slots = d.slots.filter(s => !s || !blockedSlots.has(normalizeStmsKey(s.id || s._id)));
+        }
+      });
+    });
+  }
+  return store;
+}
+
+function sendImmediateStmsDelete(type, ids = [], deleteAll = false) {
+  const cleanIds = (Array.isArray(ids) ? ids : [ids]).map(x => String(x === null || x === undefined ? '' : x).trim()).filter(Boolean);
+  if (!type || (!deleteAll && cleanIds.length === 0)) return Promise.resolve(false);
+
+  const tombstoneKey = getTombstoneKeyForType(type);
+  const reqId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const entries = readPendingDeleteEntries();
+  entries.push({ reqId, type, tombstoneKey, ids: cleanIds, deleteAll: Boolean(deleteAll), ts: Date.now() });
+  writePendingDeleteEntries(entries);
+
+  return fetch(getStmsApiUrl('/api/stms/delete'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    keepalive: true,
+    body: JSON.stringify({ type, ids: cleanIds, deleteAll: Boolean(deleteAll) })
+  }).then(async res => {
+    if (res && res.ok) {
+      const latest = readPendingDeleteEntries().filter(e => e.reqId !== reqId);
+      writePendingDeleteEntries(latest);
+      return true;
+    }
+    return false;
+  }).catch(() => false);
+}
+
+function reconcileCollectionWithBlobs(srvList, localList, spec, blockedSet) {
+  const localByKey = new Map();
+  if (spec.preserveBlob && Array.isArray(localList)) {
+    localList.forEach(item => {
+      const k = normalizeStmsKey(spec.getKey(item));
+      if (k) localByKey.set(k, item);
+    });
+  }
+  const result = [];
+  srvList.forEach(srvItem => {
+    if (!srvItem) return;
+    const k = normalizeStmsKey(spec.getKey(srvItem));
+    if (k && blockedSet.has(k)) return;
+    if (spec.preserveBlob && k && localByKey.has(k)) {
+      const localItem = localByKey.get(k);
+      result.push({
+        ...srvItem,
+        fileData: srvItem.fileData || localItem.fileData || null,
+        attachmentData: srvItem.attachmentData || localItem.attachmentData || null,
+        coverUrl: srvItem.coverUrl || localItem.coverUrl || null,
+        hasStoredFile: srvItem.hasStoredFile || localItem.hasStoredFile || false
+      });
+    } else {
+      result.push(srvItem);
+    }
+  });
+  return result;
+}
+
+function flushPendingServerSync() {
+  if (serverSyncTimeout) {
+    clearTimeout(serverSyncTimeout);
+    serverSyncTimeout = null;
+    syncToServer(true);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushPendingServerSync);
+  window.addEventListener('beforeunload', flushPendingServerSync);
+}
+
+// Authoritative Fetch from Server (reconciles creates, edits, and deletions)
 async function fetchServerStmsData() {
   try {
-    const endpoint = getStmsApiUrl('/api/stms/data');
-    const res = await fetch(endpoint);
+    const endpoint = getStmsApiUrl('/api/stms/data?refresh=1');
+    const res = await fetch(endpoint, { cache: 'no-store' });
     if (!res.ok) return;
     const json = await res.json();
     if (!json || !json.success) return;
 
     const srv = json.data;
 
-    // Case 1: If server has no trainees or default users, but local client HAS trainees created by Admin
-    // Immediately push client data to the server to seed cloud database
-    if (!srv || (typeof srv === 'object' && (!srv.trainees || srv.trainees.length === 0) && (!srv.users || srv.users.length <= 3))) {
-      if (Array.isArray(stmsData.trainees) && stmsData.trainees.length > 0) {
+    // Seed cloud database ONLY if server database is genuinely uninitialized (null)
+    if (srv === null) {
+      if ((Array.isArray(stmsData.trainees) && stmsData.trainees.length > 0) ||
+          (Array.isArray(stmsData.users) && stmsData.users.length > 3)) {
         syncToServer();
-        return;
       }
+      return;
     }
 
     if (srv && typeof srv === 'object') {
-      let hasNew = false;
+      const pendingDeletes = readPendingDeleteEntries();
+      const pendingInfo = collectPendingDeleteIdsMap();
+      const clearMap = readPendingClearMap();
 
-      // 1. Merge Trainees (គរុនិស្សិត)
-      if (Array.isArray(srv.trainees) && srv.trainees.length > 0) {
-        if (!Array.isArray(stmsData.trainees)) stmsData.trainees = [];
-        srv.trainees.forEach(srvT => {
-          if (!srvT || !srvT.id) return;
-          const idx = stmsData.trainees.findIndex(t => t && (t.id === srvT.id || (t.studentId && t.studentId === srvT.studentId)));
-          if (idx >= 0) {
-            stmsData.trainees[idx] = { ...stmsData.trainees[idx], ...srvT };
-          } else {
-            stmsData.trainees.push(srvT);
-            hasNew = true;
+      // Re-dispatch any recent pending delete if a fast reload GET beat the DELETE write
+      pendingDeletes.forEach(entry => {
+        if (entry.deleteAll && entry.type === 'trainees' && Array.isArray(srv.trainees) && srv.trainees.length > 0) {
+          sendImmediateStmsDelete('trainees', entry.ids || [], true);
+        } else if (entry.deleteAll && entry.type === 'trainers' && Array.isArray(srv.users) && srv.users.some(u => u && u.role === 'trainer')) {
+          sendImmediateStmsDelete('trainers', entry.ids || [], true);
+        } else if (entry.type && Array.isArray(entry.ids) && entry.ids.length > 0) {
+          const spec = STMS_RECONCILE_SPECS.find(s => s.type === entry.type || (entry.type === 'trainers' && s.type === 'users'));
+          const idSet = new Set(entry.ids.map(normalizeStmsKey));
+          const stillOnServer = spec && Array.isArray(srv[spec.key]) && srv[spec.key].some(item => idSet.has(normalizeStmsKey(spec.getKey(item))));
+          if (stillOnServer) {
+            sendImmediateStmsDelete(entry.type, entry.ids, false);
           }
-        });
-      }
-
-      // 2. Merge Users (Admin, Trainers/Teachers, Staff)
-      if (Array.isArray(srv.users) && srv.users.length > 0) {
-        if (!Array.isArray(stmsData.users)) stmsData.users = [];
-        srv.users.forEach(srvU => {
-          if (!srvU || (!srvU.id && !srvU.username)) return;
-          const srvUsername = (srvU.username || '').toLowerCase();
-          const idx = stmsData.users.findIndex(u => u && (
-            (srvU.id && u.id === srvU.id) ||
-            (srvUsername && u.username && u.username.toLowerCase() === srvUsername)
-          ));
-          if (idx >= 0) {
-            stmsData.users[idx] = { ...stmsData.users[idx], ...srvU };
-          } else {
-            stmsData.users.push(srvU);
-            hasNew = true;
-          }
-        });
-      }
-
-      // 3. Merge Lessons
-      if (Array.isArray(srv.lessons)) {
-        if (!Array.isArray(stmsData.lessons)) stmsData.lessons = [];
-        srv.lessons.forEach(srvL => {
-          if (!stmsData.lessons.some(l => l.id === srvL.id)) {
-            stmsData.lessons.unshift(srvL);
-            hasNew = true;
-          }
-        });
-      }
-
-      // 4. Merge Videos
-      if (Array.isArray(srv.videoLessons)) {
-        if (!Array.isArray(stmsData.videoLessons)) stmsData.videoLessons = [];
-        srv.videoLessons.forEach(srvV => {
-          if (!stmsData.videoLessons.some(v => v.id === srvV.id)) {
-            stmsData.videoLessons.unshift(srvV);
-            hasNew = true;
-          }
-        });
-      }
-
-      // 5. Merge Assignments
-      if (Array.isArray(srv.assignments)) {
-        if (!Array.isArray(stmsData.assignments)) stmsData.assignments = [];
-        srv.assignments.forEach(srvA => {
-          if (!stmsData.assignments.some(a => a.id === srvA.id)) {
-            stmsData.assignments.unshift(srvA);
-            hasNew = true;
-          }
-        });
-      }
-
-      // 6. Merge Cohorts
-      if (Array.isArray(srv.cohorts) && srv.cohorts.length > (stmsData.cohorts || []).length) {
-        stmsData.cohorts = srv.cohorts;
-        hasNew = true;
-      }
-
-      // 7. Merge Custom Classes
-      if (Array.isArray(srv.customClasses) && srv.customClasses.length > (stmsData.customClasses || []).length) {
-        stmsData.customClasses = srv.customClasses;
-        hasNew = true;
-      }
-
-      // 8. Merge Subjects & Syllabi
-      if (Array.isArray(srv.subjects) && srv.subjects.length > 0) {
-        const deletedCodes = Array.isArray(stmsData.deletedSubjectCodes) ? stmsData.deletedSubjectCodes : [];
-        if (!Array.isArray(stmsData.subjects)) {
-          stmsData.subjects = srv.subjects.filter(s => s && s.code && !deletedCodes.includes(s.code));
-          hasNew = true;
-        } else {
-          srv.subjects.forEach(srvS => {
-            if (srvS && srvS.code && !deletedCodes.includes(srvS.code)) {
-              const existing = stmsData.subjects.find(s => s && s.code === srvS.code);
-              if (!existing) {
-                stmsData.subjects.push(srvS);
-                hasNew = true;
-              }
-            }
-          });
         }
+      });
+
+      const beforeSig = JSON.stringify({
+        t: (stmsData.trainees || []).map(x => x && x.id),
+        u: (stmsData.users || []).map(x => x && (x.id || x.username)),
+        b: (stmsData.books || []).map(x => x && x.id),
+        l: (stmsData.lessons || []).map(x => x && x.id),
+        v: (stmsData.videoLessons || []).map(x => x && x.id),
+        a: (stmsData.assignments || []).map(x => x && x.id),
+        o: (stmsData.onlineClasses || []).map(x => x && x.id),
+        c: (stmsData.cohorts || []).map(x => x && x.id),
+        s: (stmsData.subjects || []).map(x => x && x.code),
+        cc: stmsData.customClasses || [],
+        tb: stmsData.timetables || []
+      });
+
+      STMS_RECONCILE_SPECS.forEach(spec => {
+        const mergedTombstones = mergeUniqueStmsKeys(
+          srv[spec.tombstoneKey],
+          pendingInfo.map[spec.tombstoneKey],
+          clearMap[spec.tombstoneKey]
+        );
+        stmsData[spec.tombstoneKey] = mergedTombstones;
+        const blocked = new Set(mergedTombstones.map(normalizeStmsKey));
+
+        if (Array.isArray(srv[spec.key])) {
+          const serverHasDeletes = Array.isArray(srv[spec.tombstoneKey]) && srv[spec.tombstoneKey].length > 0;
+          const serverExplicitClear = (spec.key === 'trainees' && Boolean(srv.clearedTraineesAt)) || (spec.key === 'users' && Boolean(srv.clearedTrainersAt));
+          const serverShouldAuthoritativelyReplace = srv[spec.key].length > 0 || serverHasDeletes || serverExplicitClear || !Array.isArray(stmsData[spec.key]) || stmsData[spec.key].length === 0;
+
+          if (spec.key === 'subjects') {
+            if (srv.subjects.length > 0 || serverHasDeletes) {
+              stmsData.subjects = reconcileCollectionWithBlobs(srv.subjects, stmsData.subjects, spec, blocked);
+              if (typeof KTPTTC_ALL_SUBJECTS !== 'undefined') {
+                KTPTTC_ALL_SUBJECTS = stmsData.subjects;
+              }
+            } else if (Array.isArray(stmsData.subjects)) {
+              stmsData.subjects = stmsData.subjects.filter(s => s && s.code && !blocked.has(normalizeStmsKey(s.code)));
+            }
+          } else if (serverShouldAuthoritativelyReplace) {
+            stmsData[spec.key] = reconcileCollectionWithBlobs(srv[spec.key], stmsData[spec.key], spec, blocked);
+          }
+        }
+      });
+
+      if (pendingInfo.pendingClearAllTrainees) stmsData.trainees = [];
+      if (pendingInfo.pendingClearAllTrainers && Array.isArray(stmsData.users)) {
+        stmsData.users = stmsData.users.filter(u => u && u.role !== 'trainer');
       }
+
+      if (srv.clearedTraineesAt) stmsData.clearedTraineesAt = srv.clearedTraineesAt;
+      if (srv.clearedTrainersAt) stmsData.clearedTrainersAt = srv.clearedTrainersAt;
+
+      stmsData.deletedClasses = mergeUniqueStmsKeys(
+        srv.deletedClasses,
+        pendingInfo.map.deletedClasses,
+        clearMap.deletedClasses
+      );
+      if (Array.isArray(srv.customClasses)) {
+        const blockedCls = new Set(stmsData.deletedClasses.map(c => String(c || '').trim()));
+        stmsData.customClasses = srv.customClasses.filter(c => c && !blockedCls.has(String((c && c.name) || c || '').trim()));
+      }
+
+      stmsData.deletedTimetableSlotIds = mergeUniqueStmsKeys(
+        srv.deletedTimetableSlotIds,
+        pendingInfo.map.deletedTimetableSlotIds,
+        clearMap.deletedTimetableSlotIds
+      );
+      if (Array.isArray(srv.timetables)) {
+        stmsData.timetables = srv.timetables;
+        normalizeTimetablesData(stmsData.timetables);
+      }
+
       if (srv.syllabi && typeof srv.syllabi === 'object') {
         stmsData.syllabi = { ...stmsData.syllabi, ...srv.syllabi };
       }
-
-      // 9. Merge Timetables, Attendance, Reports
-      if (Array.isArray(srv.timetables) && srv.timetables.length > 0) {
-        stmsData.timetables = srv.timetables;
-        normalizeTimetablesData(stmsData.timetables);
-        hasNew = true;
-      }
-      if (Array.isArray(srv.attendanceSessions) && srv.attendanceSessions.length > (stmsData.attendanceSessions || []).length) {
+      if (Array.isArray(srv.attendanceSessions)) {
         stmsData.attendanceSessions = srv.attendanceSessions;
-        hasNew = true;
       }
-      if (Array.isArray(srv.teacherAttendance) && srv.teacherAttendance.length > (stmsData.teacherAttendance || []).length) {
+      if (Array.isArray(srv.teacherAttendance)) {
         stmsData.teacherAttendance = srv.teacherAttendance;
-        hasNew = true;
       }
-      if (Array.isArray(srv.teacherReports) && srv.teacherReports.length > (stmsData.teacherReports || []).length) {
+      if (Array.isArray(srv.teacherReports)) {
         stmsData.teacherReports = srv.teacherReports;
-        hasNew = true;
       }
       if (srv.gradebookApprovals && typeof srv.gradebookApprovals === 'object') {
         stmsData.gradebookApprovals = { ...stmsData.gradebookApprovals, ...srv.gradebookApprovals };
       }
 
-      // 10. Merge Books
-      if (Array.isArray(srv.books)) {
-        if (!Array.isArray(stmsData.books)) stmsData.books = [];
-        srv.books.forEach(srvB => {
-          if (!stmsData.books.some(b => b.id === srvB.id)) {
-            stmsData.books.unshift(srvB);
-            hasNew = true;
-          }
-        });
-      }
-
+      applyTombstoneFiltersToLocalData(stmsData);
       normalizeLegacyTraineeClasses(stmsData);
-      if (hasNew) {
-        saveData(false);
-        if (currentView) renderView(currentView);
+      saveData(false);
+
+      const afterSig = JSON.stringify({
+        t: (stmsData.trainees || []).map(x => x && x.id),
+        u: (stmsData.users || []).map(x => x && (x.id || x.username)),
+        b: (stmsData.books || []).map(x => x && x.id),
+        l: (stmsData.lessons || []).map(x => x && x.id),
+        v: (stmsData.videoLessons || []).map(x => x && x.id),
+        a: (stmsData.assignments || []).map(x => x && x.id),
+        o: (stmsData.onlineClasses || []).map(x => x && x.id),
+        c: (stmsData.cohorts || []).map(x => x && x.id),
+        s: (stmsData.subjects || []).map(x => x && x.code),
+        cc: stmsData.customClasses || [],
+        tb: stmsData.timetables || []
+      });
+
+      if (beforeSig !== afterSig && typeof currentView !== 'undefined' && currentView) {
+        renderView(currentView);
       }
     }
   } catch (e) {
@@ -432,6 +692,7 @@ function loadData() {
   }
 
   // Ensure default teacher & student synced collections exist
+  applyTombstoneFiltersToLocalData(stmsData);
   ensureSyncedCollections();
   syncAllSubjects();
   syncTraineeStreams();
@@ -439,28 +700,48 @@ function loadData() {
   // Migrate legacy class names and periods to official standards
   normalizeTimetablesData(stmsData.timetables);
   normalizeLegacyTraineeClasses(stmsData);
+  applyTombstoneFiltersToLocalData(stmsData);
 
-  // Async restore lessons/files from IndexedDB if any
+  // Restore ONLY missing large file blobs from IndexedDB for records that STILL exist (never resurrect deleted records)
   idbGet('appdata', 'ktpttc_stms_data_v2').then(idbData => {
-    if (idbData && Array.isArray(idbData.lessons) && idbData.lessons.length > (stmsData.lessons || []).length) {
-      if (!Array.isArray(stmsData.lessons)) stmsData.lessons = [];
-      idbData.lessons.forEach(idbL => {
-        if (!stmsData.lessons.some(l => l.id === idbL.id)) {
-          stmsData.lessons.unshift(idbL);
+    if (!idbData || typeof idbData !== 'object') return;
+    let restoredBlobs = false;
+
+    if (Array.isArray(idbData.lessons) && Array.isArray(stmsData.lessons)) {
+      const deletedLessons = new Set((stmsData.deletedLessonIds || []).map(normalizeStmsKey));
+      stmsData.lessons.forEach(cur => {
+        if (!cur || !cur.id || deletedLessons.has(normalizeStmsKey(cur.id)) || cur.fileData) return;
+        const match = idbData.lessons.find(x => x && x.id === cur.id && x.fileData);
+        if (match) {
+          cur.fileData = match.fileData;
+          restoredBlobs = true;
         }
       });
-      saveData(false);
-      if (currentView === 'trainer-portal' || currentView === 'trainee-portal') {
-        renderView(currentView);
-      }
     }
-    if (idbData && Array.isArray(idbData.books) && idbData.books.length > (stmsData.books || []).length) {
-      if (!Array.isArray(stmsData.books)) stmsData.books = [];
-      idbData.books.forEach(idbB => {
-        if (!stmsData.books.some(b => b.id === idbB.id)) {
-          stmsData.books.unshift(idbB);
+    if (Array.isArray(idbData.assignments) && Array.isArray(stmsData.assignments)) {
+      const deletedAssignments = new Set((stmsData.deletedAssignmentIds || []).map(normalizeStmsKey));
+      stmsData.assignments.forEach(cur => {
+        if (!cur || !cur.id || deletedAssignments.has(normalizeStmsKey(cur.id)) || cur.fileData) return;
+        const match = idbData.assignments.find(x => x && x.id === cur.id && x.fileData);
+        if (match) {
+          cur.fileData = match.fileData;
+          restoredBlobs = true;
         }
       });
+    }
+    if (Array.isArray(idbData.books) && Array.isArray(stmsData.books)) {
+      const deletedBooks = new Set((stmsData.deletedBookIds || []).map(normalizeStmsKey));
+      stmsData.books.forEach(cur => {
+        if (!cur || !cur.id || deletedBooks.has(normalizeStmsKey(cur.id)) || cur.fileData) return;
+        const match = idbData.books.find(x => x && x.id === cur.id && x.fileData);
+        if (match) {
+          cur.fileData = match.fileData;
+          restoredBlobs = true;
+        }
+      });
+    }
+
+    if (restoredBlobs) {
       saveData(false);
     }
   });
@@ -498,6 +779,9 @@ function saveData(syncToServerBool = true) {
     // 2. LocalStorage Persistence with Quota Protection
     try {
       localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsData));
+      if (localStorage.getItem('krusmart_teacher_custom_students') !== null && Array.isArray(stmsData.trainees)) {
+        localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(stmsData.trainees));
+      }
     } catch (quotaErr) {
       console.warn('LocalStorage quota exceeded, optimizing payload with external file references...', quotaErr);
       const safeData = JSON.parse(JSON.stringify(stmsData));
@@ -533,15 +817,22 @@ function saveData(syncToServerBool = true) {
 
     updateAlertBadge();
 
-    // 4. Background Server Sync (Only when authenticated or has authentic data)
+    // 4. Background Server Sync (Only when authenticated or has authentic data/mutations)
     if (syncToServerBool) {
       const hasRealData = (Array.isArray(stmsData.trainees) && stmsData.trainees.length > 0) ||
                           (Array.isArray(stmsData.users) && stmsData.users.length > 3);
-      if (window.authenticatedUser || hasRealData) {
+      const hasClearsOrTombstones = Boolean(
+        stmsData.clearedTraineesAt ||
+        stmsData.clearedTrainersAt ||
+        Object.keys(readPendingClearMap()).length > 0 ||
+        readPendingDeleteEntries().length > 0
+      );
+      if (window.authenticatedUser || currentUser || hasRealData || hasClearsOrTombstones) {
         if (serverSyncTimeout) clearTimeout(serverSyncTimeout);
         serverSyncTimeout = setTimeout(() => {
+          serverSyncTimeout = null;
           syncToServer();
-        }, 1500);
+        }, 300);
       }
     }
   } catch (e) {
@@ -549,11 +840,27 @@ function saveData(syncToServerBool = true) {
   }
 }
 
-async function syncToServer() {
-  if (isSyncingToServer) return;
+async function syncToServer(useKeepalive = false) {
+  if (isSyncingToServer) {
+    queuedServerSync = true;
+    return;
+  }
   isSyncingToServer = true;
+  let clearsToSend = {};
   try {
     const syncData = JSON.parse(JSON.stringify(stmsData));
+    clearsToSend = readPendingClearMap();
+    if (Object.keys(clearsToSend).length > 0) {
+      syncData.clearTombstones = clearsToSend;
+    }
+    const pendingInfo = collectPendingDeleteIdsMap();
+    if (Array.isArray(syncData.trainees) && syncData.trainees.length === 0 && (syncData.clearedTraineesAt || pendingInfo.pendingClearAllTrainees)) {
+      syncData.allowEmptyTrainees = true;
+    }
+    if (Array.isArray(syncData.users) && !syncData.users.some(u => u && u.role === 'trainer') && (syncData.clearedTrainersAt || pendingInfo.pendingClearAllTrainers)) {
+      syncData.allowEmptyTrainers = true;
+    }
+
     if (Array.isArray(syncData.lessons)) {
       syncData.lessons.forEach(l => {
         if (l && l.fileData && l.fileData.length > 500000) {
@@ -570,16 +877,31 @@ async function syncToServer() {
         }
       });
     }
+    const bodyStr = JSON.stringify({ data: syncData });
     const endpoint = getStmsApiUrl('/api/stms/sync');
-    await fetch(endpoint, {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data: syncData })
+      keepalive: Boolean(useKeepalive) && bodyStr.length < 60000,
+      body: bodyStr
     });
+    if (res && res.ok && Object.keys(clearsToSend).length > 0) {
+      const latestClear = readPendingClearMap();
+      Object.keys(clearsToSend).forEach(k => {
+        if (!Array.isArray(latestClear[k])) return;
+        const sentSet = new Set(clearsToSend[k].map(normalizeStmsKey));
+        latestClear[k] = latestClear[k].filter(item => !sentSet.has(normalizeStmsKey(item)));
+      });
+      writePendingClearMap(latestClear);
+    }
   } catch (e) {
     // Graceful offline
   } finally {
     isSyncingToServer = false;
+    if (queuedServerSync) {
+      queuedServerSync = false;
+      syncToServer(useKeepalive);
+    }
   }
 }
 
@@ -1858,8 +2180,12 @@ function confirmDeleteAllStudents() {
   if (!confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យគរុនិស្សិតទាំងអស់មែនទេ? សកម្មភាពនេះមិនអាចត្រឡប់វិញបានឡើយ!')) {
     return;
   }
+  const removedIds = stmsData.trainees.map(t => t && t.id).filter(Boolean);
+  markDeletedStmsIds('deletedTraineeIds', removedIds);
   stmsData.trainees = [];
-  saveData();
+  stmsData.clearedTraineesAt = Date.now();
+  saveData(false);
+  sendImmediateStmsDelete('trainees', removedIds, true);
   showToast('បានលុបទិន្នន័យគរុនិស្សិតទាំងអស់រួចរាល់', 'info');
   renderView('trainees');
 }
@@ -2126,8 +2452,12 @@ function confirmDeleteAllTrainers() {
   if (!confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យគ្រូឧទ្ទេសទាំងអស់មែនទេ? សកម្មភាពនេះមិនអាចត្រឡប់វិញបានឡើយ!')) {
     return;
   }
+  const removedIds = trainers.map(u => u && (u.id || u.username)).filter(Boolean);
+  markDeletedStmsIds('deletedUserIds', removedIds);
   stmsData.users = (stmsData.users || []).filter(u => u.role !== 'trainer');
-  saveData();
+  stmsData.clearedTrainersAt = Date.now();
+  saveData(false);
+  sendImmediateStmsDelete('trainers', removedIds, true);
   showToast('🗑️ បានលុបទិន្នន័យគ្រូឧទ្ទេសទាំងអស់ជោគជ័យ!', 'success');
   renderView('trainers');
 }
@@ -2529,6 +2859,7 @@ function submitEnrollForm() {
   };
 
   stmsData.trainees.push(newTrainee);
+  unmarkDeletedStmsIds('deletedTraineeIds', [id]);
 
   // Auto-Provision Trainee User Account if checked
   const createAccount = document.getElementById('enrollCreateAccount')?.checked;
@@ -2539,8 +2870,9 @@ function submitEnrollForm() {
     if (!Array.isArray(stmsData.users)) stmsData.users = [];
     const exists = stmsData.users.some(u => u.username.toLowerCase() === username);
     if (!exists) {
+      const newUsrId = `USR-STU-${String(stmsData.users.length + 1).padStart(3, '0')}`;
       stmsData.users.push({
-        id: `USR-STU-${String(stmsData.users.length + 1).padStart(3, '0')}`,
+        id: newUsrId,
         nameKh,
         nameEn,
         studentId: id,
@@ -2555,6 +2887,7 @@ function submitEnrollForm() {
         status: "active",
         avatar: gender === 'ស្រី' ? '👩‍🎓' : '👨‍🎓'
       });
+      unmarkDeletedStmsIds('deletedUserIds', [newUsrId, username]);
     }
   }
 
@@ -3474,8 +3807,10 @@ function deleteTraineeRecord(id) {
   if (!t) return;
   if (!confirm(`តើអ្នកពិតជាចង់លុបទិន្នន័យគរុនិស្សិត «${t.nameKh}» មែនទេ?`)) return;
 
+  markDeletedStmsIds('deletedTraineeIds', [id]);
   stmsData.trainees = stmsData.trainees.filter(x => x.id !== id);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('trainees', [id]);
   showToast(`បានលុបទិន្នន័យរួចរាល់`, 'info');
   renderView('trainees');
 }
@@ -4353,10 +4688,13 @@ function checkTimetableConflict(day, period, trainerName, roomName, excludeSlotI
 function deleteTimetableSlot(slotId) {
   if (!confirm('តើលោកអ្នកពិតជាចង់លុបម៉ោងបង្រៀននេះចេញពីកាលវិភាគមែនទេ?')) return;
   let deleted = false;
+  const removedSlotIds = [];
   (stmsData.timetables || []).forEach(tb => {
     (tb.days || []).forEach(d => {
       const idx = (d.slots || []).findIndex(s => s && (s.id === slotId || s._id === slotId));
       if (idx !== -1) {
+        const sObj = d.slots[idx];
+        removedSlotIds.push((sObj && (sObj.id || sObj._id)) || slotId);
         d.slots.splice(idx, 1);
         deleted = true;
       }
@@ -4364,7 +4702,9 @@ function deleteTimetableSlot(slotId) {
   });
 
   if (deleted) {
-    saveData();
+    markDeletedStmsIds('deletedTimetableSlotIds', removedSlotIds);
+    saveData(false);
+    sendImmediateStmsDelete('timetables', removedSlotIds);
     showToast('🗑️ បានលុបម៉ោងបង្រៀនចេញពីកាលវិភាគដោយជោគជ័យ!', 'info');
     if (currentView === 'admin-portal') {
       renderAdminPortalView(document.getElementById('stmsContentViewport'));
@@ -7211,7 +7551,7 @@ function openTraineeLibraryModal(initialSubjectFilter = null) {
     window.activeLibrarySubjectFilter = 'ALL';
   }
 
-  if (!Array.isArray(stmsData.books) || stmsData.books.length === 0) {
+  if (!Array.isArray(stmsData.books) || (stmsData.books.length === 0 && (!Array.isArray(stmsData.deletedBookIds) || stmsData.deletedBookIds.length === 0))) {
     stmsData.books = getInitialDigitalBooks();
     saveData(false);
   }
@@ -7976,8 +8316,10 @@ function deleteDigitalBook(bookId) {
   const title = b.title || 'សៀវភៅនេះ';
   if (!confirm(`តើអ្នកពិតជាចង់លុបសៀវភៅ «${title}» ចេញពីបណ្ណាល័យឌីជីថលមែនទេ?`)) return;
 
+  markDeletedStmsIds('deletedBookIds', [bookId]);
   stmsData.books = (stmsData.books || []).filter(x => x.id !== bookId);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('books', [bookId]);
   showToast(`បានលុបសៀវភៅ «${title}» រួចរាល់`, 'info');
   openTraineeLibraryModal();
 }
@@ -10367,8 +10709,11 @@ function deleteUserAccount(userId) {
   }
 
   if (confirm(`តើអ្នកពិតជាចង់លុបគណនី «${user.nameKh}» (${user.username}) នេះមែនទេ?`)) {
+    const delKeys = [user.id, user.username].filter(Boolean);
+    markDeletedStmsIds('deletedUserIds', delKeys);
     stmsData.users = stmsData.users.filter(u => u.id !== userId);
-    saveData();
+    saveData(false);
+    sendImmediateStmsDelete('users', delKeys);
     renderRBACView(document.getElementById('mainContentArea'));
     showToast(`បានលុបគណនី «${user.username}» ដោយជោគជ័យ!`, 'success');
   }
@@ -11113,6 +11458,7 @@ function executeBulkImport(role) {
       } else {
         stmsData.users.push(tr);
       }
+      unmarkDeletedStmsIds('deletedUserIds', [tr.id, tr.username].filter(Boolean));
       importedCount++;
     });
 
@@ -11161,6 +11507,8 @@ function executeBulkImport(role) {
       } else {
         stmsData.users.push(userObj);
       }
+      unmarkDeletedStmsIds('deletedTraineeIds', [st.id].filter(Boolean));
+      unmarkDeletedStmsIds('deletedUserIds', [userObj.id, userObj.username].filter(Boolean));
 
       importedCount++;
     });
@@ -12266,12 +12614,13 @@ function ensureSyncedCollections() {
   if (!Array.isArray(stmsData.cohorts)) stmsData.cohorts = [];
   if (!Array.isArray(stmsData.customClasses)) stmsData.customClasses = [];
   if (!Array.isArray(stmsData.books)) stmsData.books = [];
-  if (stmsData.books.length === 0 && typeof getInitialDigitalBooks === 'function') {
+  if (stmsData.books.length === 0 && (!Array.isArray(stmsData.deletedBookIds) || stmsData.deletedBookIds.length === 0) && typeof getInitialDigitalBooks === 'function') {
     stmsData.books = getInitialDigitalBooks();
   }
 
-  // Ensure default lesson 'Week01' exists so trainees can immediately view slides
-  if (!stmsData.lessons.some(l => l && (l.id === 'LSN-WEEK01' || l.title === 'Week01'))) {
+  // Ensure default lesson 'Week01' exists ONLY if it was not explicitly deleted
+  const week01Deleted = Array.isArray(stmsData.deletedLessonIds) && stmsData.deletedLessonIds.some(k => normalizeStmsKey(k) === 'lsn-week01');
+  if (!week01Deleted && !stmsData.lessons.some(l => l && (l.id === 'LSN-WEEK01' || l.title === 'Week01'))) {
     stmsData.lessons.push({
       id: 'LSN-WEEK01',
       subjectCode: 'PED-101',
@@ -14436,8 +14785,10 @@ function deleteTeacherAssignment(hwId) {
 
   if (!confirm(`តើអ្នកពិតជាចង់លុបកិច្ចការ «${hw.title}» មែនទេ?`)) return;
 
+  markDeletedStmsIds('deletedAssignmentIds', [hwId]);
   stmsData.assignments = stmsData.assignments.filter(a => a.id !== hwId);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('assignments', [hwId]);
   showToast('បានលុបកិច្ចការដោយជោគជ័យ!', 'info');
   openTeacherHomeworkModal(hw.subjectCode, 'list');
   if (currentView === 'trainer-portal' || currentView === 'trainee-portal') {
@@ -16736,8 +17087,10 @@ function deleteTeacherLesson(lessonId) {
 
   if (!confirm(`តើអ្នកពិតជាចង់លុបមេរៀន «${l.title}» មែនទេ?`)) return;
 
+  markDeletedStmsIds('deletedLessonIds', [lessonId]);
   stmsData.lessons = stmsData.lessons.filter(x => x.id !== lessonId);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('lessons', [lessonId]);
   showToast('បានលុបមេរៀនដោយជោគជ័យ!', 'info');
   openTeacherUploadModal(l.subjectCode, 'lesson');
   if (currentView === 'trainer-portal' || currentView === 'trainee-portal') {
@@ -16932,8 +17285,10 @@ function deleteTeacherVideo(videoId) {
 
   if (!confirm(`តើអ្នកពិតជាចង់លុបវីដេអូ «${v.title}» មែនទេ?`)) return;
 
+  markDeletedStmsIds('deletedVideoIds', [videoId]);
   stmsData.videoLessons = stmsData.videoLessons.filter(x => x.id !== videoId);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('videoLessons', [videoId]);
   showToast('បានលុបវីដេអូដោយជោគជ័យ!', 'info');
   openTeacherUploadModal(v.subjectCode, 'video');
   if (currentView === 'trainer-portal' || currentView === 'trainee-portal') {
@@ -17951,8 +18306,11 @@ function deleteAdminTeacher(userId) {
   if (!tr) return;
   if (!confirm(`តើអ្នកពិតជាចង់លុបគណនីគ្រូឧទ្ទេស «${tr.nameKh}» មែនទេ?`)) return;
 
+  const delKeys = [tr.id, tr.username].filter(Boolean);
+  markDeletedStmsIds('deletedUserIds', delKeys);
   stmsData.users = (stmsData.users || []).filter(u => u.id !== userId);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('users', delKeys);
   showToast(`🗑️ បានលុបគណនី «${tr.nameKh}» ដោយជោគជ័យ!`, 'info');
   if (currentView === 'trainers') {
     renderTrainersView(document.getElementById('mainContentArea'));
@@ -18221,6 +18579,7 @@ function saveAdminTeacher(e) {
   } else {
     stmsData.users.push(newTeacher);
   }
+  unmarkDeletedStmsIds('deletedUserIds', [id, username].filter(Boolean));
 
   saveData();
   closeStmsModal();
@@ -18372,12 +18731,14 @@ function saveAdminStudent(e) {
 
   if (!Array.isArray(stmsData.trainees)) stmsData.trainees = [];
   stmsData.trainees.push(newTrainee);
+  unmarkDeletedStmsIds('deletedTraineeIds', [id]);
 
   // Auto create student user login account
   if (!Array.isArray(stmsData.users)) stmsData.users = [];
   const username = id.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const stuUsrId = `USR-STU-${String(stmsData.users.length + 1).padStart(3, '0')}`;
   stmsData.users.push({
-    id: `USR-STU-${String(stmsData.users.length + 1).padStart(3, '0')}`,
+    id: stuUsrId,
     nameKh,
     nameEn,
     studentId: id,
@@ -18390,6 +18751,7 @@ function saveAdminStudent(e) {
     status: "active",
     avatar: newTrainee.avatar
   });
+  unmarkDeletedStmsIds('deletedUserIds', [stuUsrId, username].filter(Boolean));
 
   saveData();
   showToast(`🎉 បានចុះឈ្មោះគរុនិស្សិត «${nameKh}» ដោយជោគជ័យ!`, 'success');
@@ -18497,8 +18859,10 @@ function deleteAdminStudent(id) {
   if (!t) return;
   if (!confirm(`តើអ្នកពិតជាចង់លុបទិន្នន័យគរុនិស្សិត «${t.nameKh}» (${t.id}) មែនទេ?`)) return;
 
+  markDeletedStmsIds('deletedTraineeIds', [id]);
   stmsData.trainees = (stmsData.trainees || []).filter(x => x.id !== id);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('trainees', [id]);
   showToast(`🗑️ បានលុបទិន្នន័យគរុនិស្សិត «${t.nameKh}» ដោយជោគជ័យ!`, 'info');
   openAdminStudentModal();
   if (currentView === 'admin-portal') {
@@ -18947,9 +19311,7 @@ function saveClassModal(event, isEdit, origName) {
   }
 
   // Clear from deletedClasses blacklist if re-created or renamed
-  if (Array.isArray(stmsData.deletedClasses)) {
-    stmsData.deletedClasses = stmsData.deletedClasses.filter(c => c !== name && c !== origName);
-  }
+  unmarkDeletedStmsIds('deletedClasses', [name, origName].filter(Boolean));
 
   // Ensure class is present in parent cohort's classes list
   if (parentCohort) {
@@ -18982,10 +19344,7 @@ function confirmDeleteClass(className) {
   if (!confirm(msg)) return;
 
   // 1. Add to deletedClasses blacklist to prevent resurrection
-  if (!Array.isArray(stmsData.deletedClasses)) stmsData.deletedClasses = [];
-  if (!stmsData.deletedClasses.includes(className)) {
-    stmsData.deletedClasses.push(className);
-  }
+  markDeletedStmsIds('deletedClasses', [className]);
 
   // 2. Remove from customClasses
   if (Array.isArray(stmsData.customClasses)) {
@@ -19031,7 +19390,8 @@ function confirmDeleteClass(className) {
     stmsData.timetables = stmsData.timetables.filter(item => item.className !== className);
   }
 
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('classes', [className]).then(() => syncToServer());
   showToast(`🗑️ បានលុបថ្នាក់ «${className}» ដោយជោគជ័យ!`, 'info');
   openAdminCohortModal();
 
@@ -19252,8 +19612,10 @@ function confirmDeleteCohort(cohortId) {
 
   if (!confirm(`តើលោកអ្នកពិតជាចង់លុបជំនាន់សិក្សា «${c.nameKh}» មែនទេ?`)) return;
 
+  markDeletedStmsIds('deletedCohortIds', [cohortId]);
   stmsData.cohorts = stmsData.cohorts.filter(x => x.id !== cohortId);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('cohorts', [cohortId]);
   showToast(`🗑️ បានលុបជំនាន់ «${c.nameKh}» ដោយជោគជ័យ!`, 'info');
   openAdminCohortModal();
 }
@@ -20939,6 +21301,7 @@ function confirmResetAllSubjects() {
   ];
 
   stmsData.subjects = JSON.parse(JSON.stringify(defaultSubjs));
+  unmarkDeletedStmsIds('deletedSubjectCodes', defaultSubjs.map(s => s.code));
   stmsData.deletedSubjectCodes = [];
   KTPTTC_ALL_SUBJECTS = stmsData.subjects;
 
@@ -20987,9 +21350,7 @@ function confirmResetSingleSubject(code) {
   if (!confirm(`តើលោកអ្នកចង់កំណត់មុខវិជ្ជា «${code}» ឡើងវិញទៅតាមទិន្នន័យដើមរបស់សាលា KTPTTC មែនទេ?`)) return;
 
   if (!Array.isArray(stmsData.subjects)) stmsData.subjects = [...(KTPTTC_ALL_SUBJECTS || [])];
-  if (Array.isArray(stmsData.deletedSubjectCodes)) {
-    stmsData.deletedSubjectCodes = stmsData.deletedSubjectCodes.filter(c => c !== code);
-  }
+  unmarkDeletedStmsIds('deletedSubjectCodes', [code]);
   const idx = stmsData.subjects.findIndex(s => s && s.code === code);
   if (idx !== -1) {
     stmsData.subjects[idx] = { code, ...def };
@@ -21296,9 +21657,7 @@ function saveSubjectModal(event, isEdit, origCode) {
   }
 
   // If subject was previously deleted, remove from deleted list
-  if (Array.isArray(stmsData.deletedSubjectCodes)) {
-    stmsData.deletedSubjectCodes = stmsData.deletedSubjectCodes.filter(c => c !== code);
-  }
+  unmarkDeletedStmsIds('deletedSubjectCodes', [code]);
 
   saveData(true);
   syncAllSubjects();
@@ -21338,12 +21697,7 @@ function confirmDeleteSubject(subjectCode) {
   KTPTTC_ALL_SUBJECTS = stmsData.subjects;
 
   // Track as deleted so syncAllSubjects and fetchServerStmsData never resurrect it
-  if (!Array.isArray(stmsData.deletedSubjectCodes)) {
-    stmsData.deletedSubjectCodes = [];
-  }
-  if (!stmsData.deletedSubjectCodes.includes(subjectCode)) {
-    stmsData.deletedSubjectCodes.push(subjectCode);
-  }
+  markDeletedStmsIds('deletedSubjectCodes', [subjectCode]);
 
   // Unlink any teacher assigned to this subject
   (stmsData.users || []).forEach(u => {
@@ -21353,11 +21707,11 @@ function confirmDeleteSubject(subjectCode) {
     }
   });
 
-  saveData(true);
+  saveData(false);
   syncAllSubjects();
-  if (typeof syncToServer === 'function') {
-    syncToServer();
-  }
+  sendImmediateStmsDelete('subjects', [subjectCode]).then(() => {
+    if (typeof syncToServer === 'function') syncToServer();
+  });
 
   showToast(`🗑️ បានលុបមុខវិជ្ជា «${name} (${subjectCode})» ដោយជោគជ័យ!`, 'info');
   openAdminSubjectsCatalogModal();
@@ -22365,8 +22719,10 @@ window.saveOnlineClass = saveOnlineClass;
 // Delete Online Class
 function deleteOnlineClass(id) {
   if (!confirm('តើលោកអ្នកពិតជាចង់លុបបន្ទប់រៀនអនឡាញនេះមែនទេ?')) return;
+  markDeletedStmsIds('deletedOnlineClassIds', [id]);
   stmsData.onlineClasses = (stmsData.onlineClasses || []).filter(c => c.id !== id);
-  saveData();
+  saveData(false);
+  sendImmediateStmsDelete('onlineClasses', [id]);
   showToast('🗑️ បានលុបបន្ទប់រៀនអនឡាញរួចរាល់!', 'info');
   openTraineeOnlineClassModal();
 }

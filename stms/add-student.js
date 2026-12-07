@@ -96,8 +96,53 @@ function getStmsApiUrl(endpoint) {
   return p;
 }
 
+const STMS_PENDING_DELETES_KEY = 'ktpttc_stms_pending_deletes_v1';
+const STMS_PENDING_CLEARS_KEY = 'ktpttc_stms_pending_clears_v1';
+const STMS_PENDING_DELETE_TTL_MS = 20000;
+
+function normalizeRegKey(val) {
+  return String(val === null || val === undefined ? '' : val).trim().toLowerCase();
+}
+
+function unmarkRegDeletedIds(stmsObj, clearMap) {
+  if (!stmsObj || typeof stmsObj !== 'object' || !clearMap || typeof clearMap !== 'object') return;
+  Object.keys(clearMap).forEach(tKey => {
+    const ids = Array.isArray(clearMap[tKey]) ? clearMap[tKey].filter(Boolean) : [];
+    if (ids.length === 0) return;
+    const idSet = new Set(ids.map(normalizeRegKey));
+    if (Array.isArray(stmsObj[tKey])) {
+      stmsObj[tKey] = stmsObj[tKey].filter(k => !idSet.has(normalizeRegKey(k)));
+    }
+  });
+  try {
+    const rawDel = localStorage.getItem(STMS_PENDING_DELETES_KEY);
+    if (rawDel) {
+      const list = JSON.parse(rawDel);
+      if (Array.isArray(list)) {
+        const next = list.map(entry => {
+          if (!entry || !clearMap[entry.tombstoneKey]) return entry;
+          const idSet = new Set(clearMap[entry.tombstoneKey].map(normalizeRegKey));
+          const keptIds = (entry.ids || []).filter(k => !idSet.has(normalizeRegKey(k)));
+          return keptIds.length > 0 ? { ...entry, ids: keptIds } : null;
+        }).filter(Boolean);
+        if (next.length === 0) localStorage.removeItem(STMS_PENDING_DELETES_KEY);
+        else localStorage.setItem(STMS_PENDING_DELETES_KEY, JSON.stringify(next));
+      }
+    }
+  } catch (e) {}
+  try {
+    const rawClr = localStorage.getItem(STMS_PENDING_CLEARS_KEY);
+    const saved = rawClr ? JSON.parse(rawClr) : {};
+    Object.keys(clearMap).forEach(k => {
+      const merged = [...(Array.isArray(saved[k]) ? saved[k] : []), ...(Array.isArray(clearMap[k]) ? clearMap[k] : [])];
+      saved[k] = Array.from(new Set(merged.map(x => String(x || '').trim()).filter(Boolean)));
+    });
+    localStorage.setItem(STMS_PENDING_CLEARS_KEY, JSON.stringify(saved));
+  } catch (e) {}
+}
+
 // Background Cloud Sync to MongoDB & Server Storage
-async function syncStmsToServer(stmsObj) {
+async function syncStmsToServer(stmsObj, clearTombstones = null) {
   try {
     if (!stmsObj) {
       const raw = localStorage.getItem('ktpttc_stms_data_v2');
@@ -106,6 +151,20 @@ async function syncStmsToServer(stmsObj) {
     if (!stmsObj) return;
 
     const syncData = JSON.parse(JSON.stringify(stmsObj));
+    if (clearTombstones && typeof clearTombstones === 'object') {
+      syncData.clearTombstones = clearTombstones;
+    } else {
+      try {
+        const rawClr = localStorage.getItem(STMS_PENDING_CLEARS_KEY);
+        if (rawClr) {
+          const parsedClr = JSON.parse(rawClr);
+          if (parsedClr && typeof parsedClr === 'object' && Object.keys(parsedClr).length > 0) {
+            syncData.clearTombstones = parsedClr;
+          }
+        }
+      } catch (e) {}
+    }
+
     if (Array.isArray(syncData.lessons)) {
       syncData.lessons.forEach(l => {
         if (l && l.fileData && l.fileData.length > 500000) {
@@ -124,56 +183,90 @@ async function syncStmsToServer(stmsObj) {
     }
 
     const endpoint = getStmsApiUrl('/api/stms/sync');
-    await fetch(endpoint, {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
       body: JSON.stringify({ data: syncData })
     });
+    if (res && res.ok) {
+      localStorage.removeItem(STMS_PENDING_CLEARS_KEY);
+    }
   } catch (err) {
     console.warn('STMS background server sync deferred:', err);
   }
 }
 
-// Pull latest trainees & teachers from cloud server on page load
+// Pull authoritative trainees, teachers, classes & tombstones from cloud server on page load
 async function fetchServerStmsDataForRegistration() {
   try {
-    const res = await fetch(getStmsApiUrl('/api/stms/data'));
+    const res = await fetch(getStmsApiUrl('/api/stms/data?refresh=1'), { cache: 'no-store' });
     if (!res.ok) return;
     const json = await res.json();
-    if (json && json.success && json.data) {
+    if (json && json.success && json.data && typeof json.data === 'object') {
       const srv = json.data;
       let rawStms = localStorage.getItem('ktpttc_stms_data_v2');
-      let stmsObj = rawStms ? JSON.parse(rawStms) : (window.KTPTTC_INITIAL_DATA || {});
-      let changed = false;
+      let stmsObj = rawStms ? JSON.parse(rawStms) : JSON.parse(JSON.stringify(window.KTPTTC_INITIAL_DATA || {}));
+      const now = Date.now();
+      let pendingDeletes = [];
+      try {
+        const rawDel = localStorage.getItem(STMS_PENDING_DELETES_KEY);
+        const parsed = rawDel ? JSON.parse(rawDel) : [];
+        pendingDeletes = Array.isArray(parsed) ? parsed.filter(e => e && (now - Number(e.ts || 0) < STMS_PENDING_DELETE_TTL_MS)) : [];
+      } catch (e) {}
 
-      if (Array.isArray(srv.trainees) && srv.trainees.length > 0) {
-        if (!Array.isArray(stmsObj.trainees) || stmsObj.trainees.length < srv.trainees.length) {
-          stmsObj.trainees = srv.trainees;
-          changed = true;
-        }
+      const buildBlocked = (tombstoneKey) => {
+        const set = new Set((Array.isArray(srv[tombstoneKey]) ? srv[tombstoneKey] : []).map(normalizeRegKey).filter(Boolean));
+        pendingDeletes.forEach(e => {
+          if (e.tombstoneKey === tombstoneKey && Array.isArray(e.ids)) {
+            e.ids.forEach(k => { const n = normalizeRegKey(k); if (n) set.add(n); });
+          }
+        });
+        return set;
+      };
+
+      const deletedTrainees = buildBlocked('deletedTraineeIds');
+      const deletedUsers = buildBlocked('deletedUserIds');
+      const deletedSubjects = buildBlocked('deletedSubjectCodes');
+      const deletedCohorts = buildBlocked('deletedCohortIds');
+
+      stmsObj.deletedTraineeIds = Array.from(deletedTrainees);
+      stmsObj.deletedUserIds = Array.from(deletedUsers);
+      stmsObj.deletedClasses = Array.isArray(srv.deletedClasses) ? srv.deletedClasses.slice() : [];
+      stmsObj.deletedSubjectCodes = Array.from(deletedSubjects);
+      stmsObj.deletedCohortIds = Array.from(deletedCohorts);
+
+      if (Array.isArray(srv.trainees)) {
+        stmsObj.trainees = srv.trainees.filter(t => t && !deletedTrainees.has(normalizeRegKey(t.id)));
       }
-      if (Array.isArray(srv.users) && srv.users.length > 0) {
-        if (!Array.isArray(stmsObj.users) || stmsObj.users.length < srv.users.length) {
-          stmsObj.users = srv.users;
-          changed = true;
-        }
+      if (Array.isArray(srv.users)) {
+        stmsObj.users = srv.users.filter(u => u && !deletedUsers.has(normalizeRegKey(u.id || u.username)));
       }
-      if (Array.isArray(srv.customClasses) && srv.customClasses.length > 0) {
-        stmsObj.customClasses = srv.customClasses;
-        changed = true;
+      if (Array.isArray(srv.customClasses)) {
+        const clsSet = new Set(stmsObj.deletedClasses.map(c => String(c || '').trim()));
+        stmsObj.customClasses = srv.customClasses.filter(c => c && !clsSet.has(String((c && c.name) || c || '').trim()));
       }
-      if (changed) {
-        localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-        syncStmsToServer(stmsObj);
-        populateDynamicClasses();
-        populateDynamicSubjects();
+      if (Array.isArray(srv.cohorts)) {
+        stmsObj.cohorts = srv.cohorts.filter(c => c && !deletedCohorts.has(normalizeRegKey(c.id)));
       }
+      if (Array.isArray(srv.subjects) && (srv.subjects.length > 0 || deletedSubjects.size > 0)) {
+        stmsObj.subjects = srv.subjects.filter(s => s && !deletedSubjects.has(normalizeRegKey(s.code)));
+      }
+      if (srv.clearedTraineesAt) stmsObj.clearedTraineesAt = srv.clearedTraineesAt;
+      if (srv.clearedTrainersAt) stmsObj.clearedTrainersAt = srv.clearedTrainersAt;
+
+      localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
+      if (localStorage.getItem('krusmart_teacher_custom_students') !== null && Array.isArray(stmsObj.trainees)) {
+        localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(stmsObj.trainees));
+      }
+      populateDynamicClasses();
+      populateDynamicSubjects();
     }
   } catch (e) { }
 }
 
-// Save students array to localStorage & Cloud Database
-function saveStudentsToStorage(list) {
+// Save students array to localStorage (and optionally sync to cloud database)
+function saveStudentsToStorage(list, shouldSync = false) {
   try {
     let stmsObj = null;
     const rawStms = localStorage.getItem('ktpttc_stms_data_v2');
@@ -184,9 +277,10 @@ function saveStudentsToStorage(list) {
     }
     stmsObj.trainees = list;
     localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-    syncStmsToServer(stmsObj);
     localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(list));
-    syncStmsToServer(stmsObj);
+    if (shouldSync) {
+      syncStmsToServer(stmsObj);
+    }
   } catch (e) {
     console.error(e);
   }
@@ -907,8 +1001,9 @@ function saveQuickClass(event) {
       }
     }
 
+    unmarkRegDeletedIds(stmsObj, { deletedClasses: [name] });
     localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-    syncStmsToServer(stmsObj);
+    syncStmsToServer(stmsObj, { deletedClasses: [name] });
     populateDynamicClasses(name);
     closeQuickModal();
     showToast(`✅ បានបន្ថែមថ្នាក់ «${name}» ដោយជោគជ័យ!`, 'success');
@@ -1011,8 +1106,9 @@ function saveQuickSubject(event) {
       stmsObj.subjects.push(subjObj);
     }
 
+    unmarkRegDeletedIds(stmsObj, { deletedSubjectCodes: [code] });
     localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-    syncStmsToServer(stmsObj);
+    syncStmsToServer(stmsObj, { deletedSubjectCodes: [code] });
     populateDynamicSubjects(code);
     closeQuickModal();
     showToast(`✅ បានបន្ថែមមុខវិជ្ជា «${nameKh} (${code})» ដោយជោគជ័យ!`, 'success');
@@ -1784,8 +1880,13 @@ function handleSaveStudent() {
       stmsObj.users.push(userPayload);
     }
 
+    const stuClears = {
+      deletedTraineeIds: [id, editId].filter(Boolean),
+      deletedUserIds: [userPayload.id, username].filter(Boolean)
+    };
+    unmarkRegDeletedIds(stmsObj, stuClears);
     localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-    syncStmsToServer(stmsObj);
+    syncStmsToServer(stmsObj, stuClears);
 
     // Sync active session if this student is currently logged in
     try {
@@ -1938,8 +2039,10 @@ function handleSaveTeacher() {
     stmsObj.users.push(teacherRecord);
   }
 
+  const trnClears = { deletedUserIds: [id, editId, username].filter(Boolean) };
+  unmarkRegDeletedIds(stmsObj, trnClears);
   localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-  syncStmsToServer(stmsObj);
+  syncStmsToServer(stmsObj, trnClears);
 
   // Sync active session if this teacher is currently logged in
   try {
@@ -2407,8 +2510,12 @@ function handleExcelImport(input) {
           imported++;
         });
 
+        const trnImportClears = {
+          deletedUserIds: stmsObj.users.map(u => u && (u.id || u.username)).filter(Boolean)
+        };
+        unmarkRegDeletedIds(stmsObj, trnImportClears);
         localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-        syncStmsToServer(stmsObj);
+        syncStmsToServer(stmsObj, trnImportClears);
         showToast(`🎉 បាននាំចូលទិន្នន័យគ្រូឧទ្ទេសចំនួន ${imported} នាក់ពី Excel/CSV ដោយជោគជ័យ!`, 'success');
         setTimeout(() => {
           sessionStorage.setItem('stms_target_view', 'trainers');
@@ -2515,8 +2622,13 @@ function handleExcelImport(input) {
           imported++;
         });
 
+        const stuImportClears = {
+          deletedTraineeIds: stmsObj.trainees.map(t => t && t.id).filter(Boolean),
+          deletedUserIds: stmsObj.users.map(u => u && (u.id || u.username)).filter(Boolean)
+        };
+        unmarkRegDeletedIds(stmsObj, stuImportClears);
         localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-        syncStmsToServer(stmsObj);
+        syncStmsToServer(stmsObj, stuImportClears);
         localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(stmsObj.trainees));
         showToast(`🎉 បាននាំចូលទិន្នន័យសិស្សចំនួន ${imported} នាក់ពី Excel/CSV ដោយជោគជ័យ!`, 'success');
         setTimeout(() => {
