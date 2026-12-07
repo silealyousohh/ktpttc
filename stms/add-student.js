@@ -106,6 +106,9 @@ function normalizeRegKey(val) {
 
 function unmarkRegDeletedIds(stmsObj, clearMap) {
   if (!stmsObj || typeof stmsObj !== 'object' || !clearMap || typeof clearMap !== 'object') return;
+  if (Array.isArray(clearMap.deletedTraineeIds) && clearMap.deletedTraineeIds.length > 0 && stmsObj.clearedTraineesAt) {
+    delete stmsObj.clearedTraineesAt;
+  }
   Object.keys(clearMap).forEach(tKey => {
     const ids = Array.isArray(clearMap[tKey]) ? clearMap[tKey].filter(Boolean) : [];
     if (ids.length === 0) return;
@@ -240,7 +243,15 @@ async function fetchServerStmsDataForRegistration() {
         stmsObj.trainees = srv.trainees.filter(t => t && !deletedTrainees.has(normalizeRegKey(t.id)));
       }
       if (Array.isArray(srv.users)) {
-        stmsObj.users = srv.users.filter(u => u && !deletedUsers.has(normalizeRegKey(u.id || u.username)));
+        stmsObj.users = srv.users.filter(u => {
+          if (!u) return false;
+          if (deletedUsers.has(normalizeRegKey(u.id || u.username)) || deletedUsers.has(normalizeRegKey(u.username))) return false;
+          if ((u.role === 'trainee' || u.role === 'student') &&
+              [u.studentId, u.id, u.username].some(k => deletedTrainees.has(normalizeRegKey(k)))) {
+            return false;
+          }
+          return true;
+        });
       }
       if (Array.isArray(srv.customClasses)) {
         const clsSet = new Set(stmsObj.deletedClasses.map(c => String(c || '').trim()));
@@ -1882,7 +1893,7 @@ function handleSaveStudent() {
 
     const stuClears = {
       deletedTraineeIds: [id, editId].filter(Boolean),
-      deletedUserIds: [userPayload.id, username].filter(Boolean)
+      deletedUserIds: [userPayload.id, username, id, editId].filter(Boolean)
     };
     unmarkRegDeletedIds(stmsObj, stuClears);
     localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));

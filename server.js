@@ -1261,7 +1261,7 @@ async function fetchStmsStoreRecord(forceRefresh = false) {
     if (collection) {
       const doc = await collection.findOne({ _id: 'stms_store' });
       if (doc && doc.data) {
-        stmsMemoryDb = doc.data;
+        stmsMemoryDb = applyTombstoneFiltersToStore(doc.data);
         lastStmsFetchTime = Date.now();
         return stmsMemoryDb;
       }
@@ -1276,7 +1276,7 @@ async function fetchStmsStoreRecord(forceRefresh = false) {
     if (fs.existsSync(STMS_DB_FILE)) {
       const raw = fs.readFileSync(STMS_DB_FILE, 'utf8');
       if (raw) {
-        stmsMemoryDb = JSON.parse(raw);
+        stmsMemoryDb = applyTombstoneFiltersToStore(JSON.parse(raw));
         lastStmsFetchTime = Date.now();
         return stmsMemoryDb;
       }
@@ -1350,7 +1350,9 @@ function applyTombstoneFiltersToStore(store, existingStore = null, incomingClear
       store[rule.tombstoneKey],
       clearMap[rule.tombstoneKey]
     );
-    store[rule.tombstoneKey] = mergedKeys;
+    if (mergedKeys.length > 0 || Array.isArray(store[rule.tombstoneKey])) {
+      store[rule.tombstoneKey] = mergedKeys;
+    }
     const blocked = collectIdSet(mergedKeys);
     if (Array.isArray(store[rule.arrayKey]) && blocked.size > 0) {
       store[rule.arrayKey] = store[rule.arrayKey].filter(item => {
@@ -1359,6 +1361,26 @@ function applyTombstoneFiltersToStore(store, existingStore = null, incomingClear
       });
     }
   });
+
+  // Cascade trainee deletions onto linked student/trainee login accounts in users
+  const blockedTraineeIds = collectIdSet(store.deletedTraineeIds);
+  if (Array.isArray(store.users) && blockedTraineeIds.size > 0) {
+    const clearedUserKeys = collectIdSet(clearMap.deletedUserIds);
+    const removedLinkedUserKeys = [];
+    store.users = store.users.filter(u => {
+      if (!u || (u.role !== 'trainee' && u.role !== 'student')) return true;
+      const uKeys = [u.studentId, u.id, u.username].map(normalizeStmsKey).filter(Boolean);
+      const isDeletedTrainee = uKeys.some(k => blockedTraineeIds.has(k));
+      if (!isDeletedTrainee) return true;
+      uKeys.forEach(k => {
+        if (!clearedUserKeys.has(k)) removedLinkedUserKeys.push(k);
+      });
+      return false;
+    });
+    if (removedLinkedUserKeys.length > 0) {
+      store.deletedUserIds = mergeUniqueKeys(store.deletedUserIds, removedLinkedUserKeys, clearMap.deletedUserIds);
+    }
+  }
 
   store.deletedClasses = mergeUniqueKeys(
     existingStore ? existingStore.deletedClasses : [],
@@ -1507,10 +1529,10 @@ async function readStmsPublicDirectory() {
     if (collection) {
       const doc = await collection.findOne(
         { _id: 'stms_store' },
-        { projection: { 'data.trainees': 1, 'data.users': 1 } }
+        { projection: { 'data.trainees': 1, 'data.users': 1, 'data.deletedTraineeIds': 1, 'data.deletedUserIds': 1 } }
       );
       if (doc && doc.data) {
-        return doc.data;
+        return applyTombstoneFiltersToStore(doc.data);
       }
     }
   } catch (e) {
@@ -1523,6 +1545,10 @@ async function readStmsPublicDirectory() {
 function findPublicTraineeQrInfo(data, rawId) {
   const target = String(rawId || '').trim().toLowerCase();
   if (!target || !data || typeof data !== 'object') return null;
+  const blockedTrainees = collectIdSet(data.deletedTraineeIds);
+  const blockedUsers = collectIdSet(data.deletedUserIds);
+  if (blockedTrainees.has(target) || blockedUsers.has(target)) return null;
+
   const trainees = Array.isArray(data.trainees) ? data.trainees : [];
   const users = Array.isArray(data.users) ? data.users : [];
   const matchesId = (item) => {
@@ -1531,9 +1557,9 @@ function findPublicTraineeQrInfo(data, rawId) {
       .filter(Boolean)
       .some(val => String(val).trim().toLowerCase() === target);
   };
-  let record = trainees.find(matchesId);
+  let record = trainees.find(t => matchesId(t) && !blockedTrainees.has(normalizeStmsKey(t && t.id)));
   if (!record) {
-    record = users.find(u => u && (u.role === 'trainee' || u.role === 'student') && matchesId(u));
+    record = users.find(u => u && (u.role === 'trainee' || u.role === 'student') && matchesId(u) && ![u.studentId, u.id, u.username].some(k => blockedTrainees.has(normalizeStmsKey(k)) || blockedUsers.has(normalizeStmsKey(k))));
   }
   if (!record) return null;
 
@@ -1598,8 +1624,20 @@ app.post('/api/stms/delete', async (req, res) => {
 
     if (deleteAll && type === 'trainees') {
       const removedIds = (Array.isArray(store.trainees) ? store.trainees : []).map(t => t && t.id).filter(Boolean);
+      const users = Array.isArray(store.users) ? store.users : [];
+      const removedTraineeUserKeys = [];
+      users.forEach(u => {
+        if (u && (u.role === 'trainee' || u.role === 'student')) {
+          [u.studentId, u.id, u.username].filter(Boolean).forEach(k => {
+            removedIds.push(k);
+            removedTraineeUserKeys.push(k);
+          });
+        }
+      });
       store.deletedTraineeIds = mergeUniqueKeys(store.deletedTraineeIds, removedIds);
+      store.deletedUserIds = mergeUniqueKeys(store.deletedUserIds, removedTraineeUserKeys);
       store.trainees = [];
+      store.users = users.filter(u => u && u.role !== 'trainee' && u.role !== 'student');
       store.clearedTraineesAt = Date.now();
     } else if (deleteAll && type === 'trainers') {
       const users = Array.isArray(store.users) ? store.users : [];
@@ -1618,6 +1656,21 @@ app.post('/api/stms/delete', async (req, res) => {
         return res.status(400).json({ success: false, message: `Unsupported delete type: ${type}` });
       }
       store[rule.tombstoneKey] = mergeUniqueKeys(store[rule.tombstoneKey], ids);
+      if (targetType === 'trainees' && Array.isArray(store.users)) {
+        const idSet = collectIdSet(ids);
+        const linkedUserKeys = [];
+        store.users.forEach(u => {
+          if (u && (u.role === 'trainee' || u.role === 'student')) {
+            const uKeys = [u.studentId, u.id, u.username].filter(Boolean);
+            if (uKeys.some(k => idSet.has(normalizeStmsKey(k)))) {
+              linkedUserKeys.push(...uKeys);
+            }
+          }
+        });
+        if (linkedUserKeys.length > 0) {
+          store.deletedUserIds = mergeUniqueKeys(store.deletedUserIds, linkedUserKeys);
+        }
+      }
     }
 
     applyTombstoneFiltersToStore(store, existing);

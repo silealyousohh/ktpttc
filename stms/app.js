@@ -223,6 +223,69 @@ function unmarkDeletedStmsIds(tombstoneKey, ids) {
   const clearMap = readPendingClearMap();
   clearMap[tombstoneKey] = mergeUniqueStmsKeys(clearMap[tombstoneKey], cleanIds);
   writePendingClearMap(clearMap);
+  if (tombstoneKey === 'deletedTraineeIds' && stmsData && stmsData.clearedTraineesAt) {
+    delete stmsData.clearedTraineesAt;
+  }
+}
+
+function isTraineeUserRecord(u) {
+  return Boolean(u && (u.role === 'trainee' || u.role === 'student'));
+}
+
+function clearDeletedTraineeSessionCache(targetIdsSet, deleteAll = false) {
+  try {
+    const matchesTarget = (obj) => {
+      if (!obj || typeof obj !== 'object') return false;
+      if (deleteAll) return true;
+      return [obj.id, obj.studentId, obj.username].some(k => targetIdsSet.has(normalizeStmsKey(k)));
+    };
+    if (typeof currentTraineeUser !== 'undefined' && matchesTarget(currentTraineeUser)) {
+      currentTraineeUser = null;
+    }
+    const raw = localStorage.getItem('ktpttc_profile_trainee');
+    if (raw && matchesTarget(JSON.parse(raw))) {
+      localStorage.removeItem('ktpttc_profile_trainee');
+    }
+  } catch (e) {}
+}
+
+function cascadeDeleteTraineesLocally(ids = [], deleteAll = false) {
+  const trainees = Array.isArray(stmsData.trainees) ? stmsData.trainees : [];
+  const users = Array.isArray(stmsData.users) ? stmsData.users : [];
+  const cleanIds = (Array.isArray(ids) ? ids : [ids]).map(x => String(x || '').trim()).filter(Boolean);
+  const idSet = new Set(cleanIds.map(normalizeStmsKey));
+
+  const removedTraineeIds = deleteAll
+    ? trainees.map(t => t && t.id).filter(Boolean)
+    : cleanIds;
+  const linkedUserKeys = [];
+
+  users.forEach(u => {
+    if (!isTraineeUserRecord(u)) return;
+    const uKeys = [u.studentId, u.id, u.username].filter(Boolean);
+    const shouldRemove = deleteAll || uKeys.some(k => idSet.has(normalizeStmsKey(k)));
+    if (shouldRemove) {
+      linkedUserKeys.push(...uKeys);
+      if (u.studentId) removedTraineeIds.push(u.studentId);
+    }
+  });
+
+  if (removedTraineeIds.length > 0) {
+    markDeletedStmsIds('deletedTraineeIds', removedTraineeIds);
+  }
+  if (linkedUserKeys.length > 0) {
+    markDeletedStmsIds('deletedUserIds', linkedUserKeys);
+  }
+
+  stmsData.trainees = deleteAll ? [] : trainees.filter(x => x && !idSet.has(normalizeStmsKey(x.id)));
+  stmsData.users = users.filter(u => {
+    if (!isTraineeUserRecord(u)) return true;
+    if (deleteAll) return false;
+    return ![u.studentId, u.id, u.username].some(k => idSet.has(normalizeStmsKey(k)));
+  });
+
+  clearDeletedTraineeSessionCache(idSet, deleteAll);
+  return mergeUniqueStmsKeys(removedTraineeIds, linkedUserKeys);
 }
 
 function collectPendingDeleteIdsMap() {
@@ -263,6 +326,14 @@ function applyTombstoneFiltersToLocalData(store) {
   if (pending.pendingClearAllTrainees) store.trainees = [];
   if (pending.pendingClearAllTrainers && Array.isArray(store.users)) {
     store.users = store.users.filter(u => u && u.role !== 'trainer');
+  }
+  if (Array.isArray(store.users)) {
+    const blockedTrainees = new Set((store.deletedTraineeIds || []).map(normalizeStmsKey).filter(Boolean));
+    store.users = store.users.filter(u => {
+      if (!isTraineeUserRecord(u)) return true;
+      if (pending.pendingClearAllTrainees) return false;
+      return ![u.studentId, u.id, u.username].some(k => blockedTrainees.has(normalizeStmsKey(k)));
+    });
   }
 
   store.deletedClasses = mergeUniqueStmsKeys(
@@ -2173,16 +2244,16 @@ function saveCurrentRosterOrder() {
 }
 
 function confirmDeleteAllStudents() {
-  if (!stmsData.trainees || stmsData.trainees.length === 0) {
+  const hasTrainees = Array.isArray(stmsData.trainees) && stmsData.trainees.length > 0;
+  const hasTraineeUsers = Array.isArray(stmsData.users) && stmsData.users.some(isTraineeUserRecord);
+  if (!hasTrainees && !hasTraineeUsers) {
     showToast('ពុំមានទិន្នន័យគរុនិស្សិតសម្រាប់លុបឡើយ', 'info');
     return;
   }
   if (!confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យគរុនិស្សិតទាំងអស់មែនទេ? សកម្មភាពនេះមិនអាចត្រឡប់វិញបានឡើយ!')) {
     return;
   }
-  const removedIds = stmsData.trainees.map(t => t && t.id).filter(Boolean);
-  markDeletedStmsIds('deletedTraineeIds', removedIds);
-  stmsData.trainees = [];
+  const removedIds = cascadeDeleteTraineesLocally([], true);
   stmsData.clearedTraineesAt = Date.now();
   saveData(false);
   sendImmediateStmsDelete('trainees', removedIds, true);
@@ -2887,7 +2958,7 @@ function submitEnrollForm() {
         status: "active",
         avatar: gender === 'ស្រី' ? '👩‍🎓' : '👨‍🎓'
       });
-      unmarkDeletedStmsIds('deletedUserIds', [newUsrId, username]);
+      unmarkDeletedStmsIds('deletedUserIds', [id, newUsrId, username]);
     }
   }
 
@@ -3034,15 +3105,25 @@ function syncPhotosAcrossCollections() {
 }
 window.syncPhotosAcrossCollections = syncPhotosAcrossCollections;
 
-// Get comprehensive list of all entered students (from trainees & users)
+// Get comprehensive list of all entered students (from active trainees & non-deleted users)
 function getAllEnteredStudents() {
   const list = [];
   const seenIds = new Set();
-  
+  const pending = collectPendingDeleteIdsMap();
+  if (pending.pendingClearAllTrainees) return list;
+
+  const blockedTrainees = new Set(
+    mergeUniqueStmsKeys(stmsData.deletedTraineeIds, pending.map.deletedTraineeIds).map(normalizeStmsKey)
+  );
+  const blockedUsers = new Set(
+    mergeUniqueStmsKeys(stmsData.deletedUserIds, pending.map.deletedUserIds).map(normalizeStmsKey)
+  );
+
   // 1. Add from stmsData.trainees
   (stmsData.trainees || []).forEach(t => {
     if (t && (t.nameKh || t.id)) {
       const id = String(t.id || t.studentId || '').trim();
+      if (id && blockedTrainees.has(normalizeStmsKey(id))) return;
       const key = (id || t.nameKh).toLowerCase();
       if (!seenIds.has(key)) {
         seenIds.add(key);
@@ -3055,9 +3136,11 @@ function getAllEnteredStudents() {
     }
   });
 
-  // 2. Add from stmsData.users where role is trainee
+  // 2. Add from stmsData.users where role is trainee (skipping deleted or orphaned records)
   (stmsData.users || []).forEach(u => {
-    if (u && u.role === 'trainee') {
+    if (isTraineeUserRecord(u)) {
+      const userKeys = [u.studentId, u.id, u.username].map(normalizeStmsKey).filter(Boolean);
+      if (userKeys.some(k => blockedTrainees.has(k) || blockedUsers.has(k))) return;
       const id = String(u.studentId || u.id || u.username || '').trim();
       const key = (id || u.nameKh).toLowerCase();
       if (!seenIds.has(key)) {
@@ -3145,6 +3228,9 @@ function resolveTraineeSelectionContext(id = null, emptyMsg = 'មិនទា�
       t = resolveTraineeRecord(currentUser);
     }
     if (!t) t = getActiveTraineeProfile();
+    if ((!t || !allStudents.some(x => x.id === t.id)) && allStudents.length > 0) {
+      t = allStudents[0];
+    }
   }
 
   const currentIndex = allStudents.findIndex(x => x.id === t.id);
@@ -3785,8 +3871,7 @@ function deleteTraineeRecord(id) {
   if (!t) return;
   if (!confirm(`តើអ្នកពិតជាចង់លុបទិន្នន័យគរុនិស្សិត «${t.nameKh}» មែនទេ?`)) return;
 
-  markDeletedStmsIds('deletedTraineeIds', [id]);
-  stmsData.trainees = stmsData.trainees.filter(x => x.id !== id);
+  cascadeDeleteTraineesLocally([id], false);
   saveData(false);
   sendImmediateStmsDelete('trainees', [id]);
   showToast(`បានលុបទិន្នន័យរួចរាល់`, 'info');
@@ -11486,7 +11571,7 @@ function executeBulkImport(role) {
         stmsData.users.push(userObj);
       }
       unmarkDeletedStmsIds('deletedTraineeIds', [st.id].filter(Boolean));
-      unmarkDeletedStmsIds('deletedUserIds', [userObj.id, userObj.username].filter(Boolean));
+      unmarkDeletedStmsIds('deletedUserIds', [userObj.id, userObj.username, st.id].filter(Boolean));
 
       importedCount++;
     });
@@ -18729,7 +18814,7 @@ function saveAdminStudent(e) {
     status: "active",
     avatar: newTrainee.avatar
   });
-  unmarkDeletedStmsIds('deletedUserIds', [stuUsrId, username].filter(Boolean));
+  unmarkDeletedStmsIds('deletedUserIds', [id, stuUsrId, username].filter(Boolean));
 
   saveData();
   showToast(`🎉 បានចុះឈ្មោះគរុនិស្សិត «${nameKh}» ដោយជោគជ័យ!`, 'success');
@@ -18837,8 +18922,7 @@ function deleteAdminStudent(id) {
   if (!t) return;
   if (!confirm(`តើអ្នកពិតជាចង់លុបទិន្នន័យគរុនិស្សិត «${t.nameKh}» (${t.id}) មែនទេ?`)) return;
 
-  markDeletedStmsIds('deletedTraineeIds', [id]);
-  stmsData.trainees = (stmsData.trainees || []).filter(x => x.id !== id);
+  cascadeDeleteTraineesLocally([id], false);
   saveData(false);
   sendImmediateStmsDelete('trainees', [id]);
   showToast(`🗑️ បានលុបទិន្នន័យគរុនិស្សិត «${t.nameKh}» ដោយជោគជ័យ!`, 'info');
