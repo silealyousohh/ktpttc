@@ -1204,6 +1204,15 @@ app.get(['/add-student', '/add-student.html', '/TeacherGuideApp/add-student', '/
   res.redirect('/stms');
 });
 
+app.get(['/stms/qr/:id', '/qr/:id'], (req, res) => {
+  res.redirect(`/stms/qr.html?id=${encodeURIComponent(req.params.id || '')}`);
+});
+
+app.get(['/stms/qr', '/qr'], (req, res) => {
+  const q = req.query && req.query.id ? `?id=${encodeURIComponent(String(req.query.id))}` : '';
+  res.redirect(`/stms/qr.html${q}`);
+});
+
 // ==========================================
 // REST API ENDPOINTS
 // ==========================================
@@ -1296,6 +1305,92 @@ app.get('/api/stms/data', async (req, res) => {
   try {
     const data = await readStmsDb();
     res.json({ success: true, data: data || null });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/** Resolve trainee photo from trainee record or matching trainee user account. */
+function resolveTraineePublicPhoto(record, users, matchKeys) {
+  if (record && typeof record.photo === 'string') {
+    const p = record.photo.trim();
+    if (p && !p.includes('undefined')) return p;
+  }
+  const keySet = new Set(matchKeys.filter(Boolean).map(k => String(k).trim().toLowerCase()));
+  const nameKh = record && record.nameKh ? String(record.nameKh).trim() : '';
+  const usr = (users || []).find(u => {
+    if (!u || (u.role !== 'trainee' && u.role !== 'student')) return false;
+    if (typeof u.photo !== 'string' || !u.photo.trim() || u.photo.includes('undefined')) return false;
+    const uKeys = [u.id, u.studentId, u.username].filter(Boolean).map(k => String(k).trim().toLowerCase());
+    if (uKeys.some(k => keySet.has(k))) return true;
+    return Boolean(nameKh && u.nameKh && String(u.nameKh).trim() === nameKh);
+  });
+  return usr ? usr.photo.trim() : '';
+}
+
+/** Read only trainees and user photos from STMS store for fast QR lookup. */
+async function readStmsPublicDirectory() {
+  try {
+    const collection = await getMongoCollection();
+    if (collection) {
+      const doc = await collection.findOne(
+        { _id: 'stms_store' },
+        { projection: { 'data.trainees': 1, 'data.users': 1 } }
+      );
+      if (doc && doc.data) {
+        return doc.data;
+      }
+    }
+  } catch (e) {
+    console.warn('MongoDB STMS QR read error:', e.message);
+  }
+  return readStmsDb();
+}
+
+/** Find a single trainee's safe public profile fields for QR code verification. */
+function findPublicTraineeQrInfo(data, rawId) {
+  const target = String(rawId || '').trim().toLowerCase();
+  if (!target || !data || typeof data !== 'object') return null;
+  const trainees = Array.isArray(data.trainees) ? data.trainees : [];
+  const users = Array.isArray(data.users) ? data.users : [];
+  const matchesId = (item) => {
+    if (!item) return false;
+    return [item.id, item.studentId, item.username]
+      .filter(Boolean)
+      .some(val => String(val).trim().toLowerCase() === target);
+  };
+  let record = trainees.find(matchesId);
+  if (!record) {
+    record = users.find(u => u && (u.role === 'trainee' || u.role === 'student') && matchesId(u));
+  }
+  if (!record) return null;
+
+  const photo = resolveTraineePublicPhoto(record, users, [record.id, record.studentId, record.username, target]);
+  return {
+    id: record.id || record.studentId || String(rawId).trim(),
+    nameKh: record.nameKh || '',
+    nameEn: record.nameEn || '',
+    gender: record.gender || '',
+    dob: record.dob || '',
+    className: record.className || record.cohort || '',
+    cohort: record.cohort || '',
+    photo,
+    status: record.status || 'active'
+  };
+}
+
+app.get(['/api/stms/trainee-qr', '/api/stms/trainee-qr/:id'], async (req, res) => {
+  try {
+    const rawId = req.params.id || (req.query && req.query.id) || '';
+    if (!String(rawId).trim()) {
+      return res.status(400).json({ success: false, message: 'សូមបញ្ចូលអត្តលេខគរុនិស្សិត (Trainee ID)' });
+    }
+    const data = await readStmsPublicDirectory();
+    const trainee = findPublicTraineeQrInfo(data, rawId);
+    if (!trainee) {
+      return res.status(404).json({ success: false, message: 'រកមិនឃើញព័ត៌មានគរុនិស្សិតនេះទេ' });
+    }
+    res.json({ success: true, trainee });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

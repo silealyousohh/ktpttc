@@ -1951,6 +1951,9 @@ function renderTraineesView(container) {
           </div>
         </div>
         <div class="roster-header-right">
+          <button class="btn btn-outline" onclick="openTraineeQrModal()" style="font-size:0.85rem; height:36px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; border-color:#7c3aed; color:#6d28d9; font-weight:700;">
+            <i class="fas fa-qrcode"></i> QR Code គរុនិស្សិត
+          </button>
           <button class="btn btn-outline" onclick="viewTraineeCard()" style="font-size:0.85rem; height:36px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; border-color:#2563eb; color:#1d4ed8; font-weight:700;">
             <i class="fas fa-id-card"></i> ប័ណ្ណសម្គាល់ខ្លួន (ID Cards)
           </button>
@@ -2010,7 +2013,7 @@ function renderTraineesView(container) {
               <th style="min-width: 160px;">ឈ្មោះម្តាយ និង មុខរបរ</th>
               <th style="min-width: 140px; text-align: center;">អាណាព្យាបាល និងមុខរបរ</th>
               <th style="width: 130px; text-align: center;">លេខទូរស័ព្ទអាណាព្យាបាល</th>
-              <th style="width: 90px; text-align: center;">សកម្មភាព</th>
+              <th style="width: 124px; text-align: center;">សកម្មភាព</th>
             </tr>
           </thead>
           <tbody>
@@ -2055,6 +2058,7 @@ function renderTraineesView(container) {
                   <td style="text-align: center;">${parentPhone}</td>
                   <td>
                     <div class="roster-action-group">
+                      <button class="roster-action-btn" style="color:#7c3aed; border-color:#ddd6fe;" onclick="openTraineeQrModal('${escapeHtml(t.id)}')" title="មើល &amp; ទាញយក QR Code"><i class="fas fa-qrcode"></i></button>
                       <button class="roster-action-btn" style="color:#2563eb; border-color:#93c5fd;" onclick="viewTraineeCard('${t.id}')" title="មើលប័ណ្ណសម្គាល់ខ្លួន (ID Card)"><i class="fas fa-id-card"></i></button>
                       <button class="roster-action-btn" style="color:#0d9488; border-color:#99f6e4;" onclick="openAdminTransferStudentModal('${t.id}')" title="ចាត់ថ្នាក់រៀន ផ្ទេរថ្នាក់ &amp; គ្រប់គ្រងស្ថានភាព"><i class="fas fa-exchange-alt"></i></button>
                       <button class="roster-action-btn btn-edit-roster" onclick="openEditStudent('${t.id}')" title="កែប្រែព័ត៌មាន"><i class="fas fa-edit"></i></button>
@@ -2776,14 +2780,13 @@ function getAuthenticatedOwnTraineeRecord() {
   return getActiveTraineeProfile();
 }
 
-// Digital Trainee Card Modal (Captured Dynamically from Entered Students List)
-function viewTraineeCard(id = null) {
-  closeStmsModal();
+// Shared resolver & selector toolbar used by both ID Card and QR Code modals
+function resolveTraineeSelectionContext(id = null, emptyMsg = 'មិនទាន់មានទិន្នន័យគរុនិស្សិតទេ។ សូមចុះឈ្មោះ ឬនាំចូលគរុនិស្សិតជាមុន!', studentDenyMsg = 'សុំអភ័យទោស! គរុនិស្សិតអាចមើលបានតែព័ត៌មានផ្ទាល់ខ្លួនប៉ុណ្ណោះ។') {
   const studentOnly = isStudentIdCardOnlyMode();
   const allStudents = getAllEnteredStudents();
   if (!studentOnly && allStudents.length === 0) {
-    showToast('មិនទាន់មានទិន្នន័យគរុនិស្សិតដើម្បីបង្ហាញប័ណ្ណសម្គាល់ខ្លួនទេ។ សូមចុះឈ្មោះ ឬនាំចូលគរុនិស្សិតជាមុន!', 'warning');
-    return;
+    showToast(emptyMsg, 'warning');
+    return null;
   }
 
   let t = null;
@@ -2791,70 +2794,300 @@ function viewTraineeCard(id = null) {
     const ownProfile = getAuthenticatedOwnTraineeRecord();
     if (!ownProfile || (!ownProfile.id && !ownProfile.nameKh)) {
       showToast('មិនអាចកំណត់អត្តសញ្ញាណគរុនិស្សិតរបស់អ្នកបានទេ!', 'warning');
-      return;
+      return null;
     }
     const requestedId = id !== null && id !== undefined ? String(id).trim() : '';
     const ownIds = new Set(
       [ownProfile.id, ownProfile.studentId, ownProfile.username].filter(Boolean).map(String)
     );
     if (requestedId && !ownIds.has(requestedId)) {
-      showToast('សុំអភ័យទោស! គរុនិស្សិតអាចមើល និងបោះពុម្ពបានតែប័ណ្ណសម្គាល់ខ្លួនឯងប៉ុណ្ណោះ។', 'warning');
-      return;
+      showToast(studentDenyMsg, 'warning');
+      return null;
     }
     t = ownProfile;
   } else {
-    if (id) {
-      t = resolveTraineeRecord(id);
-    }
-    if (!t && currentTraineeUser) {
-      t = resolveTraineeRecord(currentTraineeUser);
-    }
+    if (id) t = resolveTraineeRecord(id);
+    if (!t && currentTraineeUser) t = resolveTraineeRecord(currentTraineeUser);
     if (!t && currentUser && (currentUser.role === 'trainee' || currentRole === 'trainee' || window.currentRole === 'trainee')) {
       t = resolveTraineeRecord(currentUser);
     }
-    if (!t) {
-      t = getActiveTraineeProfile();
-    }
+    if (!t) t = getActiveTraineeProfile();
   }
 
   const currentIndex = allStudents.findIndex(x => x.id === t.id);
   const prevStudent = !studentOnly && currentIndex > 0 ? allStudents[currentIndex - 1] : null;
   const nextStudent = !studentOnly && currentIndex < allStudents.length - 1 ? allStudents[currentIndex + 1] : null;
+  return { studentOnly, allStudents, t, currentIndex, prevStudent, nextStudent };
+}
 
-  const selectorToolbarHtml = studentOnly ? `
-    <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; margin-bottom:16px; display:flex; align-items:center; justify-content:center; gap:8px; font-size:0.84rem; font-weight:700; color:#1e3a8a;">
-      <i class="fas fa-user-shield" style="color:#2563eb;"></i>
-      <span>ប័ណ្ណសម្គាល់ខ្លួនផ្ទាល់ខ្លួន (${escapeHtml(t.nameKh)} • ${escapeHtml(t.id)})</span>
-    </div>
-  ` : `
+function buildTraineeSelectorToolbarHtml(ctx, handlerName, ownLabelPrefix) {
+  const { studentOnly, allStudents, t, currentIndex, prevStudent, nextStudent } = ctx;
+  if (studentOnly) {
+    return `
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 14px; margin-bottom:16px; display:flex; align-items:center; justify-content:center; gap:8px; font-size:0.84rem; font-weight:700; color:#1e3a8a;">
+        <i class="fas fa-user-shield" style="color:#2563eb;"></i>
+        <span>${escapeHtml(ownLabelPrefix)} (${escapeHtml(t.nameKh)} • ${escapeHtml(t.id)})</span>
+      </div>
+    `;
+  }
+  return `
     <!-- Student Selector Toolbar (Admin/Staff Only) -->
     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
       <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:240px;">
         <span style="font-size:0.8rem; font-weight:700; color:#1e3a8a; white-space:nowrap;">
           <i class="fas fa-users"></i> គរុនិស្សិត៖
         </span>
-        <select class="form-input" style="height:34px; font-size:0.82rem; padding:3px 8px; flex:1;" onchange="viewTraineeCard(this.value)">
+        <select class="form-input" style="height:34px; font-size:0.82rem; padding:3px 8px; flex:1;" onchange="${handlerName}(this.value)">
           ${allStudents.map((s, idx) => `
             <option value="${escapeHtml(s.id)}" ${s.id === t.id ? 'selected' : ''}>
-              ${idx + 1}. ${escapeHtml(s.nameKh)} (${escapeHtml(s.id)}) - ${escapeHtml(s.className || 'ទូទៅ')}
+              ${idx + 1}. ${escapeHtml(s.nameKh)} (${escapeHtml(s.id)}) - ${escapeHtml(s.className || s.cohort || 'ទូទៅ')}
             </option>
           `).join('')}
         </select>
       </div>
       
       <div style="display:flex; gap:4px; align-items:center;">
-        <button class="btn btn-outline" style="height:32px; padding:0 10px; font-size:0.78rem;" ${prevStudent ? `onclick="viewTraineeCard('${escapeHtml(prevStudent.id)}')"` : 'disabled style="opacity:0.4; cursor:not-allowed;"'}>
+        <button class="btn btn-outline" style="height:32px; padding:0 10px; font-size:0.78rem;" ${prevStudent ? `onclick="${handlerName}('${escapeHtml(prevStudent.id)}')"` : 'disabled style="opacity:0.4; cursor:not-allowed;"'}>
           ‹ មុន
         </button>
         <span style="font-size:0.75rem; color:#64748b; font-weight:700; padding:0 4px;">
           ${currentIndex + 1}/${allStudents.length}
         </span>
-        <button class="btn btn-outline" style="height:32px; padding:0 10px; font-size:0.78rem;" ${nextStudent ? `onclick="viewTraineeCard('${escapeHtml(nextStudent.id)}')"` : 'disabled style="opacity:0.4; cursor:not-allowed;"'}>
+        <button class="btn btn-outline" style="height:32px; padding:0 10px; font-size:0.78rem;" ${nextStudent ? `onclick="${handlerName}('${escapeHtml(nextStudent.id)}')"` : 'disabled style="opacity:0.4; cursor:not-allowed;"'}>
           បន្ទាប់ ›
         </button>
       </div>
     </div>
   `;
+}
+
+// Build canonical URL encoded inside each trainee's QR code
+function getTraineeQrScanUrl(traineeId) {
+  const idStr = String(traineeId || '').trim();
+  let origin = 'https://ktpttc.net';
+  if (typeof window !== 'undefined' && window.location) {
+    const host = (window.location.hostname || '').toLowerCase();
+    if (!host.includes('ktpttc.net') && !host.includes('ktpttc.com') && window.location.origin) {
+      origin = window.location.origin;
+    }
+  }
+  return `${origin}/stms/qr.html?id=${encodeURIComponent(idStr)}`;
+}
+window.getTraineeQrScanUrl = getTraineeQrScanUrl;
+
+function createTraineeQrModel(text) {
+  if (typeof qrcode !== 'function') return null;
+  const qr = qrcode(0, 'M');
+  qr.addData(String(text || ''));
+  qr.make();
+  return qr;
+}
+
+// Render compact, razor-sharp inline vector SVG QR code with white quiet zone
+function buildTraineeQrSvgMarkup(url, ariaLabel = 'QR Code') {
+  const qr = createTraineeQrModel(url);
+  if (!qr) {
+    return `<div style="font-size:0.62rem; color:#64748b; font-weight:700;">QR</div>`;
+  }
+  const count = qr.getModuleCount();
+  const margin = 2;
+  const total = count + margin * 2;
+  const cmds = [];
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c < count; c++) {
+      if (qr.isDark(r, c)) {
+        cmds.push(`M${c + margin},${r + margin}h1v1h-1z`);
+      }
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="${escapeHtml(ariaLabel)}"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${cmds.join('')}" fill="#0f172a"/></svg>`;
+}
+window.buildTraineeQrSvgMarkup = buildTraineeQrSvgMarkup;
+
+function copyTraineeQrUrl(url) {
+  const value = String(url || '');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(value).then(() => {
+      showToast('បានចម្លងតំណ QR Code ជោគជ័យ!', 'success');
+    }).catch(() => showToast('មិនអាចចម្លងតំណបានទេ', 'warning'));
+  } else {
+    showToast(value, 'info');
+  }
+}
+window.copyTraineeQrUrl = copyTraineeQrUrl;
+
+function downloadTraineeQrPng(id) {
+  const t = resolveTraineeRecord(id);
+  if (!t) return;
+  const qrUrl = getTraineeQrScanUrl(t.id);
+  const qr = createTraineeQrModel(qrUrl);
+  if (!qr) {
+    showToast('មិនអាចបង្កើតរូបភាព QR បានទេ!', 'warning');
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 640;
+  canvas.height = 790;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#1e3a8a';
+  ctx.fillRect(0, 0, canvas.width, 86);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px "Kantumruy Pro", Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('KTPTTC • QR Code ព័ត៌មានគរុនិស្សិត', canvas.width / 2, 52);
+
+  const count = qr.getModuleCount();
+  const margin = 3;
+  const qrDrawSize = 460;
+  const cell = qrDrawSize / (count + margin * 2);
+  const startX = (canvas.width - qrDrawSize) / 2;
+  const startY = 120;
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(startX - 10, startY - 10, qrDrawSize + 20, qrDrawSize + 20);
+
+  ctx.fillStyle = '#0f172a';
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c < count; c++) {
+      if (qr.isDark(r, c)) {
+        const x = Math.floor(startX + (c + margin) * cell);
+        const y = Math.floor(startY + (r + margin) * cell);
+        const w = Math.ceil(startX + (c + margin + 1) * cell) - x;
+        const h = Math.ceil(startY + (r + margin + 1) * cell) - y;
+        ctx.fillRect(x, y, w, h);
+      }
+    }
+  }
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 28px "Kantumruy Pro", Inter, sans-serif';
+  ctx.fillText(String(t.nameKh || t.nameEn || '-'), canvas.width / 2, 642);
+
+  ctx.fillStyle = '#2563eb';
+  ctx.font = 'bold 21px Inter, monospace';
+  ctx.fillText(`ID: ${t.id || '-'} • ${t.className || t.cohort || 'គរុនិស្សិត'}`, canvas.width / 2, 684);
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '16px "Kantumruy Pro", Inter, sans-serif';
+  ctx.fillText('ស្កេនដើម្បីបង្ហាញ រូបថត ឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត និងថ្នាក់', canvas.width / 2, 736);
+
+  const link = document.createElement('a');
+  link.download = `KTPTTC_QR_${String(t.id || 'trainee').replace(/[^a-zA-Z0-9_-]/g, '_')}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('បានទាញយករូបភាព QR Code ជោគជ័យ!', 'success');
+}
+window.downloadTraineeQrPng = downloadTraineeQrPng;
+
+function openTraineeQrModal(id = null) {
+  const ctx = resolveTraineeSelectionContext(
+    id,
+    'មិនទាន់មានទិន្នន័យគរុនិស្សិតដើម្បីបង្កើត QR Code ទេ។ សូមចុះឈ្មោះ ឬនាំចូលគរុនិស្សិតជាមុន!',
+    'សុំអភ័យទោស! គរុនិស្សិតអាចមើល និងទាញយកបានតែ QR Code ផ្ទាល់ខ្លួនឯងប៉ុណ្ណោះ។'
+  );
+  if (!ctx) return;
+
+  const { studentOnly, t } = ctx;
+  const selectorToolbarHtml = buildTraineeSelectorToolbarHtml(ctx, 'openTraineeQrModal', 'QR Code ព័ត៌មានគរុនិស្សិតផ្ទាល់ខ្លួន');
+  const qrUrl = getTraineeQrScanUrl(t.id);
+  const qrSvgHtml = buildTraineeQrSvgMarkup(qrUrl, `QR Code ព័ត៌មាន ${t.nameKh || t.id}`);
+  const photo = getUserPhoto(t) || t.photo || '';
+  const avatarFallback = escapeHtml(t.avatar || (t.gender === 'ស្រី' ? '👩‍🎓' : '👨‍🎓'));
+  const thumbHtml = photo
+    ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(t.nameKh)}" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><span style="display:none;">${avatarFallback}</span>`
+    : `<span>${avatarFallback}</span>`;
+  const classDisplay = (t.className && t.cohort && t.className !== t.cohort && !t.className.includes(t.cohort))
+    ? `${t.className} (${t.cohort})`
+    : (t.className || t.cohort || 'គរុនិស្សិត');
+
+  const modalHtml = `
+    <div class="stms-modal-backdrop" id="qrModalBackdrop" onclick="if(event.target===this) closeStmsModal()">
+      <div class="stms-modal-window" style="max-width:560px;">
+        <div class="modal-header-bar">
+          <div class="modal-header-title">
+            <i class="fas fa-qrcode"></i> QR Code ព័ត៌មានគរុនិស្សិត
+          </div>
+          <button class="modal-close-icon" onclick="closeStmsModal()">&times;</button>
+        </div>
+
+        <div class="modal-body-scroll" style="padding:18px 22px;">
+          ${selectorToolbarHtml}
+
+          <div class="trainee-qr-preview-card" id="printableQrCard">
+            <div style="font-size:0.78rem; font-weight:700; color:#1e3a8a; margin-bottom:10px; text-transform:uppercase; letter-spacing:0.4px;">
+              សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ (KTPTTC)
+            </div>
+            <div class="trainee-qr-svg-frame">
+              ${qrSvgHtml}
+            </div>
+            <div style="font-size:1.08rem; font-weight:800; color:#0f172a;">${escapeHtml(t.nameKh || '-')}</div>
+            ${t.nameEn ? `<div style="font-size:0.76rem; font-weight:700; color:#2563eb; text-transform:uppercase;">${escapeHtml(t.nameEn)}</div>` : ''}
+            <div style="margin-top:6px;">
+              <code style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; padding:2px 10px; border-radius:999px; font-weight:700; font-size:0.8rem;">អត្តលេខ៖ ${escapeHtml(t.id)}</code>
+            </div>
+
+            <div class="trainee-qr-summary">
+              <div class="trainee-qr-thumb">${thumbHtml}</div>
+              <div style="font-size:0.8rem; color:#334155; line-height:1.55; min-width:0; flex:1;">
+                <div><strong>ឈ្មោះ៖</strong> ${escapeHtml(t.nameKh || '-')}</div>
+                <div><strong>ភេទ៖</strong> ${escapeHtml(t.gender || '-')} &bull; <strong>កំណើត៖</strong> ${escapeHtml(formatDobDisplay(t.dob))}</div>
+                <div><strong>ថ្នាក់៖</strong> ${escapeHtml(classDisplay)}</div>
+              </div>
+            </div>
+            <div style="margin-top:8px; font-size:0.72rem; color:#64748b;">
+              <i class="fas fa-mobile-screen-button"></i> ស្កេន QR Code ដើម្បីបង្ហាញ រូបថត ឈ្មោះ ភេទ ថ្ងៃខែឆ្នាំកំណើត និងថ្នាក់
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer-bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <a href="${escapeHtml(qrUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.8rem; height:34px; text-decoration:none; display:inline-flex; align-items:center; gap:5px; color:#0284c7; border-color:#7dd3fc;">
+              <i class="fas fa-arrow-up-right-from-square"></i> បើកទំព័រ QR
+            </a>
+            <button class="btn btn-outline" style="font-size:0.8rem; height:34px;" onclick="copyTraineeQrUrl('${escapeHtml(qrUrl)}')">
+              <i class="fas fa-copy"></i> ចម្លងតំណ
+            </button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-outline" style="font-size:0.8rem; height:34px; color:#2563eb; border-color:#93c5fd;" onclick="viewTraineeCard('${escapeHtml(t.id)}')">
+              <i class="fas fa-id-card"></i> កាតសិស្ស
+            </button>
+            <button class="btn btn-success" style="font-size:0.8rem; height:34px;" onclick="downloadTraineeQrPng('${escapeHtml(t.id)}')">
+              <i class="fas fa-download"></i> ទាញយក PNG
+            </button>
+            <button class="btn btn-primary" style="font-size:0.8rem; height:34px;" onclick="window.print()">
+              <i class="fas fa-print"></i> បោះពុម្ព QR
+            </button>
+            <button class="btn btn-outline" style="font-size:0.8rem; height:34px;" onclick="closeStmsModal()">បិទ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  showModal(modalHtml);
+}
+window.openTraineeQrModal = openTraineeQrModal;
+
+// Digital Trainee Card Modal (Captured Dynamically from Entered Students List)
+function viewTraineeCard(id = null) {
+  const ctx = resolveTraineeSelectionContext(
+    id,
+    'មិនទាន់មានទិន្នន័យគរុនិស្សិតដើម្បីបង្ហាញប័ណ្ណសម្គាល់ខ្លួនទេ។ សូមចុះឈ្មោះ ឬនាំចូលគរុនិស្សិតជាមុន!',
+    'សុំអភ័យទោស! គរុនិស្សិតអាចមើល និងបោះពុម្ពបានតែប័ណ្ណសម្គាល់ខ្លួនឯងប៉ុណ្ណោះ។'
+  );
+  if (!ctx) return;
+
+  const { studentOnly, t } = ctx;
+  const selectorToolbarHtml = buildTraineeSelectorToolbarHtml(ctx, 'viewTraineeCard', 'ប័ណ្ណសម្គាល់ខ្លួនផ្ទាល់ខ្លួន');
 
   const modalHtml = `
     <div class="stms-modal-backdrop" id="cardModalBackdrop" onclick="if(event.target===this) closeStmsModal()">
@@ -2889,6 +3122,9 @@ function viewTraineeCard(id = null) {
             </div>
           `}
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline" style="color:#7c3aed; border-color:#c4b5fd; font-size:0.82rem; height:34px;" onclick="openTraineeQrModal('${escapeHtml(t.id)}')">
+              <i class="fas fa-qrcode"></i> QR Code
+            </button>
             ${studentOnly ? '' : `
               <button class="btn btn-success" style="font-size:0.82rem; height:34px;" onclick="openBatchIdCardsModal('${escapeHtml(t.className || '')}')">
                 <i class="fas fa-layer-group"></i> បោះពុម្ព 10 ប័ណ្ណ/A4 (${escapeHtml(t.className || 'ទាំងអស់')})
@@ -2907,7 +3143,7 @@ function viewTraineeCard(id = null) {
     </div>
   `;
 
-  document.body.insertAdjacentHTML('beforeend', modalHtml);
+  showModal(modalHtml);
 }
 window.viewTraineeCard = viewTraineeCard;
 
@@ -2954,10 +3190,11 @@ function renderTraineeIdCardHtml(t, options = {}) {
         <div class="id-card-validity">
           <div>ឆ្នាំសិក្សា៖ ២០២៦-២០២៧</div>
           <div>សុពលភាព៖ ៣១ សីហា ២០២៧</div>
-        </div>
-        <div style="text-align:right;">
           <div class="id-card-barcode">*${escapeHtml(t.id)}*</div>
-          <div class="id-card-verified">KTPTTC PMS VERIFIED</div>
+          <div class="id-card-verified">SCAN QR VERIFY</div>
+        </div>
+        <div class="id-card-qr-wrap">
+          <div class="id-card-qr-box">${buildTraineeQrSvgMarkup(getTraineeQrScanUrl(t.id), `QR ${t.nameKh || t.id}`)}</div>
         </div>
       </div>
     </div>
@@ -6029,6 +6266,9 @@ function renderTraineePortalView(container) {
           </button>
           <button class="btn-hero-action btn-hero-primary" onclick="viewTraineeCard('${t.id}')">
             <i class="fas fa-id-card"></i> កាតសិស្ស
+          </button>
+          <button class="btn-hero-action btn-hero-violet" onclick="openTraineeQrModal('${escapeHtml(t.id)}')" title="មើល &amp; ទាញយក QR Code ផ្ទាល់ខ្លួន">
+            <i class="fas fa-qrcode"></i> QR ព័ត៌មាន
           </button>
           <button class="btn-hero-action btn-hero-emerald" onclick="openTraineeOnlineClassModal()">
             <i class="fas fa-video"></i> ថ្នាក់រៀនអនឡាញ
