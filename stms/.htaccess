@@ -1,9 +1,15 @@
 DirectoryIndex index.html
 <IfModule mod_headers.c>
   Header set Access-Control-Allow-Origin "*"
-  Header set Cache-Control "no-cache, no-store, must-revalidate"
-  Header set Pragma "no-cache"
-  Header set Expires "0"
+  <FilesMatch "\.(html?|json)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "^(app|data|pptx|add-student)\.js$|^styles\.css$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  <FilesMatch "^(pdf\.min|pdf\.worker\.min|xlsx\.full\.min|jszip\.min|cambodia-geo|qrcode)\.js$|\.(png|jpe?g|webp|svg|ico|woff2?)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
 </IfModule>
 <IfModule mod_rewrite.c>
   RewriteEngine On

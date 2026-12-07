@@ -123,8 +123,31 @@ app.post('/api/database/sync', async (req, res) => {
   }
 });
 
+function setPublicStaticHeaders(res, filePath) {
+  const lower = String(filePath || '').toLowerCase();
+  if (/\.(html?|xml|txt|json)$/.test(lower)) {
+    res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    return;
+  }
+  if (lower.includes(`${path.sep}vendor${path.sep}`) || /\.(png|jpe?g|webp|gif|svg|ico|woff2?)$/.test(lower)) {
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return;
+  }
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+}
+
+function setStmsStaticHeaders(res, filePath) {
+  const base = path.basename(String(filePath || '')).toLowerCase();
+  const isImmutableVendor = /^(pdf\.min|pdf\.worker\.min|xlsx\.full\.min|jszip\.min|cambodia-geo|qrcode)\.js$/.test(base);
+  if (isImmutableVendor || /\.(png|jpe?g|webp|gif|svg|ico|woff2?)$/.test(base)) {
+    res.setHeader('Cache-Control', 'public, max-age=2592000');
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+}
+
 // Serve static files (Images, CSS, JS, etc.)
-app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+app.use(express.static(path.join(__dirname, 'public'), { index: false, setHeaders: setPublicStaticHeaders }));
 
 // Serve static uploads directory with inline disposition for PDF viewing
 const UPLOADS_DIR = path.join(__dirname, 'public', 'uploads');
@@ -629,6 +652,7 @@ const DEFAULT_PARTNERS = [
 
 // In-memory cache for fast serverless responses & low MongoDB egress
 let lastDbFetchTime = 0;
+let readDbPromise = null;
 const DB_CACHE_TTL = 30 * 1000; // 30 seconds
 
 const fieldCache = {};
@@ -684,13 +708,7 @@ async function readDbField(fieldName) {
   return undefined;
 }
 
-// Helper: Read DB (MongoDB priority -> Local db.json fallback with TTL caching)
-async function readDb(forceRefresh = false) {
-  const now = Date.now();
-  if (!forceRefresh && memoryDb && (now - lastDbFetchTime < DB_CACHE_TTL)) {
-    return memoryDb;
-  }
-
+async function fetchMainDbRecord() {
   const collection = await getMongoCollection();
   if (collection) {
     try {
@@ -716,7 +734,6 @@ async function readDb(forceRefresh = false) {
           delete toSave._id;
           await collection.replaceOne({ _id: 'main_store' }, toSave, { upsert: true });
         }
-        // Save local cache backup so offline/fallback is always in sync
         try {
           const dir = path.dirname(DB_FILE);
           if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -724,7 +741,6 @@ async function readDb(forceRefresh = false) {
         } catch (_) {}
         return memoryDb;
       } else {
-        // Initial Seed: MongoDB is empty, copy existing db.json to MongoDB
         console.log('🌱 Seeding MongoDB Atlas with initial data from db.json...');
         const initialData = getLocalFileDb();
         if (!initialData.partners || initialData.partners.length === 0) {
@@ -748,7 +764,6 @@ async function readDb(forceRefresh = false) {
     }
   }
 
-  // Fallback if MongoDB is not configured or fails
   if (memoryDb) {
     if (!Array.isArray(memoryDb.readers)) memoryDb.readers = [];
     if (!memoryDb.partners || memoryDb.partners.length === 0) {
@@ -771,13 +786,29 @@ async function readDb(forceRefresh = false) {
   return memoryDb;
 }
 
+// Helper: Read DB (MongoDB priority -> Local db.json fallback with TTL + single-flight caching)
+async function readDb(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && memoryDb && (now - lastDbFetchTime < DB_CACHE_TTL)) {
+    return memoryDb;
+  }
+  if (!forceRefresh && readDbPromise) {
+    return readDbPromise;
+  }
+  const pending = fetchMainDbRecord().finally(() => {
+    if (readDbPromise === pending) readDbPromise = null;
+  });
+  if (!forceRefresh) readDbPromise = pending;
+  return pending;
+}
+
 // Helper: Write DB (Updates MongoDB Atlas & local file)
 async function writeDb(data) {
   const cleanData = { ...data };
   delete cleanData._id;
+  invalidateDbCache();
   memoryDb = cleanData;
   lastDbFetchTime = Date.now();
-  invalidateDbCache();
   let mongoSaved = false;
 
   // 1. Save to MongoDB Atlas
@@ -1175,7 +1206,7 @@ app.use((req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api') {
       return next();
     }
-    return express.static(STMS_DIR, { index: 'index.html' })(req, res, () => {
+    return express.static(STMS_DIR, { index: 'index.html', setHeaders: setStmsStaticHeaders })(req, res, () => {
       const stmsPath = path.join(STMS_DIR, 'index.html');
       if (fs.existsSync(stmsPath)) return res.sendFile(stmsPath);
       next();
@@ -1185,7 +1216,7 @@ app.use((req, res, next) => {
 });
 
 // Explicit Static Routing for /stms
-app.use('/stms', express.static(STMS_DIR, { index: 'index.html' }));
+app.use('/stms', express.static(STMS_DIR, { index: 'index.html', setHeaders: setStmsStaticHeaders }));
 app.get(['/stms', '/stms/'], (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const stmsPath = path.join(STMS_DIR, 'index.html');
@@ -1219,29 +1250,56 @@ app.get(['/stms/qr', '/qr'], (req, res) => {
 
 // 0. STMS (Student & Teacher Management System) Sync API
 const STMS_DB_FILE = path.join(__dirname, 'data', 'stms_db.json');
+let stmsMemoryDb = null;
+let lastStmsFetchTime = 0;
+let stmsReadPromise = null;
+const STMS_CACHE_TTL = 30 * 1000; // 30 seconds
 
-async function readStmsDb() {
+async function fetchStmsStoreRecord() {
   try {
     const collection = await getMongoCollection();
     if (collection) {
       const doc = await collection.findOne({ _id: 'stms_store' });
       if (doc && doc.data) {
-        return doc.data;
+        stmsMemoryDb = doc.data;
+        lastStmsFetchTime = Date.now();
+        return stmsMemoryDb;
       }
     }
   } catch (e) {
     console.warn('MongoDB STMS read error:', e.message);
   }
 
+  if (stmsMemoryDb) return stmsMemoryDb;
+
   try {
     if (fs.existsSync(STMS_DB_FILE)) {
       const raw = fs.readFileSync(STMS_DB_FILE, 'utf8');
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        stmsMemoryDb = JSON.parse(raw);
+        lastStmsFetchTime = Date.now();
+        return stmsMemoryDb;
+      }
     }
   } catch (e) {
     console.warn('File STMS read error:', e.message);
   }
   return null;
+}
+
+async function readStmsDb(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && stmsMemoryDb && (now - lastStmsFetchTime < STMS_CACHE_TTL)) {
+    return stmsMemoryDb;
+  }
+  if (!forceRefresh && stmsReadPromise) {
+    return stmsReadPromise;
+  }
+  const pending = fetchStmsStoreRecord().finally(() => {
+    if (stmsReadPromise === pending) stmsReadPromise = null;
+  });
+  if (!forceRefresh) stmsReadPromise = pending;
+  return pending;
 }
 
 async function writeStmsDb(data) {
@@ -1284,6 +1342,9 @@ async function writeStmsDb(data) {
       console.warn('STMS merge warning:', mergeErr.message);
     }
 
+    stmsMemoryDb = mergedData;
+    lastStmsFetchTime = Date.now();
+
     const dir = path.dirname(STMS_DB_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(STMS_DB_FILE, JSON.stringify(mergedData, null, 2), 'utf8');
@@ -1303,7 +1364,8 @@ async function writeStmsDb(data) {
 
 app.get('/api/stms/data', async (req, res) => {
   try {
-    const data = await readStmsDb();
+    const forceRefresh = Boolean(req.query && req.query.refresh === '1');
+    const data = await readStmsDb(forceRefresh);
     res.json({ success: true, data: data || null });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -1330,6 +1392,10 @@ function resolveTraineePublicPhoto(record, users, matchKeys) {
 
 /** Read only trainees and user photos from STMS store for fast QR lookup. */
 async function readStmsPublicDirectory() {
+  const now = Date.now();
+  if (stmsMemoryDb && (now - lastStmsFetchTime < STMS_CACHE_TTL)) {
+    return stmsMemoryDb;
+  }
   try {
     const collection = await getMongoCollection();
     if (collection) {
@@ -1509,7 +1575,14 @@ app.post('/api/stms/login', async (req, res) => {
 // 1. Settings API
 app.get('/api/settings', async (req, res) => {
   const settings = await readDbField('settings');
-  res.json(settings || {});
+  if (!settings || typeof settings !== 'object') {
+    return res.json({});
+  }
+  if (req.query && req.query.includeStructure === '1') {
+    return res.json(settings);
+  }
+  const { structureImage, ...lightweightSettings } = settings;
+  res.json(lightweightSettings);
 });
 
 app.post('/api/settings', async (req, res) => {
