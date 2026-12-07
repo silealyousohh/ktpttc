@@ -3487,48 +3487,26 @@ function renderTraineeIdCardHtml(t, options = {}) {
   const variantClass = variant === 'a4' ? ' id-card-a4-item' : '';
   const photo = getUserPhoto(t) || t.photo || '';
   const avatarFallback = escapeHtml(t.avatar || (t.gender === 'ស្រី' ? '👩‍🎓' : '👨‍🎓'));
-  const iconSize = variant === 'a4' ? '1.7rem' : '2.2rem';
+  const iconSize = variant === 'a4' ? '1.5rem' : '2.1rem';
+  const dobText = formatDobDisplay(t.dob);
 
   const photoHtml = photo
-    ? `<img src="${escapeHtml(photo)}" style="width:100%; height:100%; object-fit:cover;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:#1e293b; color:#94a3b8; font-size:${iconSize};">${avatarFallback}</div>`
-    : `<div style="display:flex; width:100%; height:100%; align-items:center; justify-content:center; background:#1e293b; color:#94a3b8; font-size:${iconSize};">${avatarFallback}</div>`;
+    ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(t.nameKh || '')}" style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:#f1f5f9; color:#64748b; font-size:${iconSize};">${avatarFallback}</div>`
+    : `<div style="display:flex; width:100%; height:100%; align-items:center; justify-content:center; background:#f1f5f9; color:#64748b; font-size:${iconSize};">${avatarFallback}</div>`;
 
   return `
-    <div class="trainee-id-card${variantClass}"${cardIdAttr}>
-      <i class="fas fa-school card-watermark"></i>
+    <div class="trainee-id-card trainee-id-card-tpl${variantClass}"${cardIdAttr}>
+      <img src="assets/student-id-card-template.jpg?v=1" alt="ទម្រង់ប័ណ្ណសម្គាល់ខ្លួនគរុនិស្សិត KTPTTC" class="id-card-template-bg">
 
-      <div class="id-card-hdr">
-        <img src="assets/id-card-header-logo.png?v=1" alt="សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ" class="id-card-banner-logo" onerror="this.src='assets/ktpttc-header-logo.png'">
-        <div class="id-card-badge">STUDENT ID</div>
-      </div>
+      <div class="id-card-photo-box">${photoHtml}</div>
+      <div class="id-card-field id-card-field-id">${escapeHtml(t.id || '-')}</div>
+      <div class="id-card-field id-card-field-name">${escapeHtml(t.nameKh || t.nameEn || '-')}</div>
+      <div class="id-card-field id-card-field-gender">${escapeHtml(t.gender || 'ប្រុស')}</div>
+      <div class="id-card-field id-card-field-dob">${escapeHtml(dobText)}</div>
 
-      <div class="id-card-body">
-        <div class="id-card-photo-box">${photoHtml}</div>
-        <div class="id-card-info">
-          <div class="id-card-name-kh">${escapeHtml(t.nameKh)}</div>
-          ${t.nameEn ? `<div class="id-card-name-en">${escapeHtml(t.nameEn)}</div>` : ''}
-          <div class="id-card-meta">
-            ភេទ៖ <strong>${escapeHtml(t.gender || 'ប្រុស')}</strong> | កើត៖ <strong>${escapeHtml(t.dob || '-')}</strong>
-          </div>
-          <div class="id-card-meta">
-            អត្តលេខ៖ <code class="id-card-code">${escapeHtml(t.id)}</code>
-          </div>
-          <div class="id-card-meta">
-            ថ្នាក់៖ <strong>${escapeHtml(t.className || t.cohort || 'គរុនិស្សិត')}</strong>
-          </div>
-        </div>
-      </div>
-
-      <div class="id-card-ftr">
-        <div class="id-card-validity">
-          <div>ឆ្នាំសិក្សា៖ ២០២៦-២០២៧</div>
-          <div>សុពលភាព៖ ៣១ សីហា ២០២៧</div>
-          <div class="id-card-barcode">*${escapeHtml(t.id)}*</div>
-          <div class="id-card-verified">SCAN QR VERIFY</div>
-        </div>
-        <div class="id-card-qr-wrap">
-          <div class="id-card-qr-box">${buildTraineeQrSvgMarkup(getTraineeQrScanUrl(t.id), `QR ${t.nameKh || t.id}`)}</div>
-        </div>
+      <div class="id-card-qr-wrap">
+        <div class="id-card-qr-box">${buildTraineeQrSvgMarkup(getTraineeQrScanUrl(t.id), `QR ${t.nameKh || t.id}`)}</div>
+        <div class="id-card-verified">SCAN QR</div>
       </div>
     </div>
   `;
@@ -3743,7 +3721,7 @@ function openBatchIdCardsModal(className = '', preserveSelection = false) {
             ` : previewPages.map((pageCards, pageIdx) => `
               <div class="id-cards-a4-sheet-preview">
                 <div class="id-cards-a4-page-header">
-                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 52mm × 85mm)</span>
+                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 52mm × 80.4mm)</span>
                   <span style="background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:999px; font-size:0.72rem;">
                     ${pageCards.length} / ${ID_CARDS_PER_A4_PAGE} ប័ណ្ណ
                   </span>
