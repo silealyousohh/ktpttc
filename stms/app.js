@@ -2618,6 +2618,12 @@ function renderTrainersView(container) {
           </div>
         </div>
         <div class="roster-header-right">
+          <button class="btn btn-outline" onclick="viewStaffCard()" style="font-size:0.85rem; height:36px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; border-color:#2563eb; color:#1d4ed8; font-weight:700;">
+            <i class="fas fa-id-card"></i> ប័ណ្ណសម្គាល់ខ្លួន (Staff Card)
+          </button>
+          <button class="btn btn-primary" onclick="openBatchStaffIdCardsModal(currentTrainerRosterSubjectFilter)" style="font-size:0.85rem; height:36px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; background:#0284c7; border-color:#0284c7; font-weight:700;">
+            <i class="fas fa-th"></i> បោះពុម្ពប័ណ្ណ 10/A4
+          </button>
           <button class="roster-btn-print" onclick="exportOrPrintTrainerRoster()">
             <i class="fas fa-print"></i> ទម្រង់បោះពុម្ព និង ទាញយក
           </button>
@@ -2737,6 +2743,7 @@ function renderTrainersView(container) {
                   </td>
                   <td>
                     <div class="roster-action-group">
+                      <button class="roster-action-btn" style="color:#2563eb; border-color:#93c5fd;" onclick="viewStaffCard('${tr.id}')" title="មើលប័ណ្ណសម្គាល់ខ្លួន (Staff ID Card)"><i class="fas fa-id-card"></i></button>
                       <button class="roster-action-btn btn-edit-roster" onclick="openAdminEditTeacherModal('${tr.id}')" title="កែប្រែព័ត៌មាន"><i class="fas fa-edit"></i></button>
                       <button class="roster-action-btn btn-delete-roster" onclick="deleteAdminTeacher('${tr.id}')" title="លុបទិន្នន័យ"><i class="fas fa-trash"></i></button>
                     </div>
@@ -3566,19 +3573,22 @@ function viewTraineeCard(id = null) {
 }
 window.viewTraineeCard = viewTraineeCard;
 
+function buildIdCardPhotoHtml(person, variant = 'single', defaultEmoji = '👨‍🎓') {
+  const photo = (typeof getUserPhoto === 'function' ? getUserPhoto(person) : '') || (person && person.photo) || '';
+  const avatarFallback = escapeHtml((person && person.avatar) || defaultEmoji);
+  const iconSize = variant === 'a4' ? '1.5rem' : '2.1rem';
+  return photo
+    ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml((person && person.nameKh) || '')}" style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:#f1f5f9; color:#64748b; font-size:${iconSize};">${avatarFallback}</div>`
+    : `<div style="display:flex; width:100%; height:100%; align-items:center; justify-content:center; background:#f1f5f9; color:#64748b; font-size:${iconSize};">${avatarFallback}</div>`;
+}
+
 // Shared ID card markup renderer used for both single card modal and 10-per-A4 batch sheets.
 function renderTraineeIdCardHtml(t, options = {}) {
   const variant = options.variant || 'single';
   const cardIdAttr = options.cardId ? ` id="${escapeHtml(options.cardId)}"` : '';
   const variantClass = variant === 'a4' ? ' id-card-a4-item' : '';
-  const photo = getUserPhoto(t) || t.photo || '';
-  const avatarFallback = escapeHtml(t.avatar || (t.gender === 'ស្រី' ? '👩‍🎓' : '👨‍🎓'));
-  const iconSize = variant === 'a4' ? '1.5rem' : '2.1rem';
   const dobText = formatDobDisplay(t.dob);
-
-  const photoHtml = photo
-    ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(t.nameKh || '')}" style="width:100%; height:100%; object-fit:cover; object-position:center top; display:block;" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"><div style="display:none; width:100%; height:100%; align-items:center; justify-content:center; background:#f1f5f9; color:#64748b; font-size:${iconSize};">${avatarFallback}</div>`
-    : `<div style="display:flex; width:100%; height:100%; align-items:center; justify-content:center; background:#f1f5f9; color:#64748b; font-size:${iconSize};">${avatarFallback}</div>`;
+  const photoHtml = buildIdCardPhotoHtml(t, variant, t.gender === 'ស្រី' ? '👩‍🎓' : '👨‍🎓');
 
   return `
     <div class="trainee-id-card trainee-id-card-tpl${variantClass}"${cardIdAttr}>
@@ -3686,6 +3696,34 @@ function cleanupBatchIdCardsPrint() {
   if (sheet) sheet.remove();
 }
 
+function mountAndPrintA4IdCardSheet(items, renderCardFn, useCutLines) {
+  const pages = chunkArrayForA4(items, ID_CARDS_PER_A4_PAGE);
+  cleanupBatchIdCardsPrint();
+
+  const sheet = document.createElement('div');
+  sheet.id = 'batchIdCardsPrintSheet';
+  sheet.className = 'id-cards-a4-print-only-sheet' + (useCutLines ? ' with-cut-lines' : '');
+  sheet.innerHTML = pages.map((pageCards, pageIdx) => `
+    <div class="id-cards-a4-page-print" data-a4-page="${pageIdx + 1}">
+      ${pageCards.map(item => renderCardFn(item, { variant: 'a4' })).join('')}
+    </div>
+  `).join('');
+
+  document.body.appendChild(sheet);
+  document.body.classList.add('printing-a4-id-cards');
+
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('afterprint', cleanupBatchIdCardsPrint, { once: true });
+  }
+
+  showToast(`កំពុងរៀបចំបោះពុម្ព ${items.length} ប័ណ្ណ (${pages.length} ទំព័រ A4 • ១០ ប័ណ្ណ/ទំព័រ)...`, 'info');
+  setTimeout(() => {
+    window.print();
+  }, 250);
+
+  return { sheet, pageCount: pages.length, cardCount: items.length };
+}
+
 function printBatchIdCardsA4(studentsOverride = null, cutLinesOverride = null) {
   if (isStudentIdCardOnlyMode()) {
     showToast('សុំអភ័យទោស! គរុនិស្សិតមិនអាចបោះពុម្ពប័ណ្ណអ្នកផ្សេង ឬបោះពុម្ពជាក្រុមបានទេ។', 'warning');
@@ -3699,32 +3737,7 @@ function printBatchIdCardsA4(studentsOverride = null, cutLinesOverride = null) {
   }
 
   const useCutLines = cutLinesOverride !== null ? !!cutLinesOverride : batchIdCardShowCutLines;
-  const pages = chunkArrayForA4(targetStudents, ID_CARDS_PER_A4_PAGE);
-
-  cleanupBatchIdCardsPrint();
-
-  const sheet = document.createElement('div');
-  sheet.id = 'batchIdCardsPrintSheet';
-  sheet.className = 'id-cards-a4-print-only-sheet' + (useCutLines ? ' with-cut-lines' : '');
-  sheet.innerHTML = pages.map((pageCards, pageIdx) => `
-    <div class="id-cards-a4-page-print" data-a4-page="${pageIdx + 1}">
-      ${pageCards.map(s => renderTraineeIdCardHtml(s, { variant: 'a4' })).join('')}
-    </div>
-  `).join('');
-
-  document.body.appendChild(sheet);
-  document.body.classList.add('printing-a4-id-cards');
-
-  if (typeof window.addEventListener === 'function') {
-    window.addEventListener('afterprint', cleanupBatchIdCardsPrint, { once: true });
-  }
-
-  showToast(`កំពុងរៀបចំបោះពុម្ព ${targetStudents.length} ប័ណ្ណ (${pages.length} ទំព័រ A4 • ១០ ប័ណ្ណ/ទំព័រ)...`, 'info');
-  setTimeout(() => {
-    window.print();
-  }, 250);
-
-  return { sheet, pageCount: pages.length, cardCount: targetStudents.length };
+  return mountAndPrintA4IdCardSheet(targetStudents, renderTraineeIdCardHtml, useCutLines);
 }
 window.printBatchIdCardsA4 = printBatchIdCardsA4;
 
@@ -3851,6 +3864,374 @@ function openBatchIdCardsModal(className = '', preserveSelection = false) {
   showModal(modalHtml);
 }
 window.openBatchIdCardsModal = openBatchIdCardsModal;
+
+// ==========================================================================
+// STAFF / TRAINER ID CARD CONTROLLER & 10-PER-A4 BATCH PRINTING
+// ==========================================================================
+function getAllEnteredStaff(includeAdminFallback = false) {
+  const users = Array.isArray(stmsData.users) ? stmsData.users : [];
+  const pending = collectPendingDeleteIdsMap();
+  const blockedUsers = new Set(
+    mergeUniqueStmsKeys(stmsData.deletedUserIds, pending.map.deletedUserIds).map(normalizeStmsKey)
+  );
+  const nonTrainees = users.filter(u => {
+    if (!u || isTraineeUserRecord(u)) return false;
+    const keys = [u.id, u.username].map(normalizeStmsKey).filter(Boolean);
+    return !keys.some(k => blockedUsers.has(k));
+  });
+  let list = nonTrainees.filter(u => u.role === 'trainer' || u.role === 'staff');
+  if (list.length === 0 && includeAdminFallback) {
+    list = nonTrainees;
+  }
+  list.sort((a, b) => (a.nameKh || '').localeCompare(b.nameKh || '', 'km'));
+  return list;
+}
+window.getAllEnteredStaff = getAllEnteredStaff;
+
+function resolveStaffSpecialtyDisplay(staff) {
+  if (!staff || typeof staff !== 'object') return 'គរុកោសល្យ';
+  if (staff.specialty && String(staff.specialty).trim()) return String(staff.specialty).trim();
+  const subjects = (Array.isArray(stmsData.subjects) && stmsData.subjects.length > 0)
+    ? stmsData.subjects
+    : (typeof KTPTTC_ALL_SUBJECTS !== 'undefined' ? KTPTTC_ALL_SUBJECTS : []);
+  const subjCode = String(staff.subject || '').trim().toLowerCase();
+  if (subjCode) {
+    const matched = subjects.find(s => s && String(s.code || '').trim().toLowerCase() === subjCode);
+    if (matched && matched.nameKh) return matched.nameKh;
+  }
+  return String(staff.subjectName || staff.qualification || staff.subject || staff.roleLabel || 'គរុកោសល្យ').trim();
+}
+
+function getStaffQrScanUrl(staffId) {
+  const idStr = String(staffId || '').trim();
+  let origin = 'https://ktpttc.net';
+  if (typeof window !== 'undefined' && window.location) {
+    const host = (window.location.hostname || '').toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') {
+      origin = window.location.origin;
+    } else if (host.includes('ktpttc.net') || host.includes('ktpttc.com')) {
+      origin = 'https://ktpttc.net';
+    }
+  }
+  return `${origin}/stms/qr.html?type=staff&id=${encodeURIComponent(idStr)}`;
+}
+window.getStaffQrScanUrl = getStaffQrScanUrl;
+
+function renderStaffIdCardHtml(staff, options = {}) {
+  const variant = options.variant || 'single';
+  const cardIdAttr = options.cardId ? ` id="${escapeHtml(options.cardId)}"` : '';
+  const variantClass = variant === 'a4' ? ' id-card-a4-item' : '';
+  const s = staff || {};
+  const genderText = String(s.gender || (s.nameKh && s.nameKh.includes('ស្រី') ? 'ស្រី' : 'ប្រុស')).trim();
+  const dobText = formatDobDisplay(s.dob);
+  const nameEnText = String(s.nameEn || '').trim().toUpperCase() || '-';
+  const specialtyText = resolveStaffSpecialtyDisplay(s);
+  const staffKey = s.id || s.username || s.nameKh || 'STAFF';
+  const photoHtml = buildIdCardPhotoHtml(s, variant, genderText === 'ស្រី' ? '👩‍🏫' : '👨‍🏫');
+
+  return `
+    <div class="trainee-id-card trainee-id-card-staff${variantClass}"${cardIdAttr}>
+      <img src="assets/staff-id-card-template.jpg?v=1" alt="ទម្រង់ប័ណ្ណសម្គាល់ខ្លួនគ្រូឧទ្ទេស KTPTTC" class="id-card-template-bg">
+
+      <div class="id-card-photo-box staff-card-photo-box">${photoHtml}</div>
+      <div class="id-card-field staff-card-field-name">${escapeHtml(s.nameKh || s.nameEn || '-')}</div>
+      <div class="id-card-field staff-card-field-gender">${escapeHtml(genderText)}</div>
+      <div class="id-card-field staff-card-field-name-en">${escapeHtml(nameEnText)}</div>
+      <div class="id-card-field staff-card-field-dob">${escapeHtml(dobText)}</div>
+      <div class="id-card-field staff-card-field-specialty">${escapeHtml(specialtyText)}</div>
+
+      <div class="staff-card-qr-wrap">
+        <div class="id-card-qr-box staff-card-qr-box">${buildTraineeQrSvgMarkup(getStaffQrScanUrl(staffKey), `Staff QR ${s.nameKh || staffKey}`)}</div>
+      </div>
+    </div>
+  `;
+}
+window.renderStaffIdCardHtml = renderStaffIdCardHtml;
+
+function viewStaffCard(id = null) {
+  if (isStudentIdCardOnlyMode()) {
+    showToast('សុំអភ័យទោស! គរុនិស្សិតមិនអាចមើលប័ណ្ណគ្រូឧទ្ទេស ឬបុគ្គលិកបានទេ។', 'warning');
+    return;
+  }
+  const allStaff = getAllEnteredStaff(true);
+  if (allStaff.length === 0) {
+    showToast('មិនទាន់មានទិន្នន័យគ្រូឧទ្ទេស ឬបុគ្គលិកដើម្បីបង្ហាញប័ណ្ណសម្គាល់ខ្លួនទេ។', 'warning');
+    return;
+  }
+
+  let s = null;
+  if (id) {
+    const cleanId = String(id).trim().toLowerCase();
+    s = allStaff.find(u => [u.id, u.username].some(k => k && String(k).trim().toLowerCase() === cleanId))
+      || (stmsData.users || []).find(u => u && !isTraineeUserRecord(u) && [u.id, u.username].some(k => k && String(k).trim().toLowerCase() === cleanId));
+  }
+  if (!s && typeof isTeacherSession === 'function' && isTeacherSession()) {
+    const activeTr = getActiveTrainerProfile();
+    if (activeTr && activeTr.id) {
+      s = allStaff.find(u => u.id === activeTr.id) || activeTr;
+    }
+  }
+  if (!s) s = allStaff[0];
+
+  const selectorList = allStaff.some(u => u.id === s.id) ? allStaff : [s, ...allStaff];
+  const currentIndex = selectorList.findIndex(u => u.id === s.id);
+  const prevStaff = currentIndex > 0 ? selectorList[currentIndex - 1] : null;
+  const nextStaff = currentIndex < selectorList.length - 1 ? selectorList[currentIndex + 1] : null;
+  const isAdminUser = currentUser && currentUser.role === 'admin';
+  const qrUrl = getStaffQrScanUrl(s.id || s.username);
+
+  const modalHtml = `
+    <div class="stms-modal-backdrop" id="staffCardModalBackdrop" onclick="if(event.target===this) closeStmsModal()">
+      <div class="stms-modal-window" style="max-width:560px; text-align:center;">
+        <div class="modal-header-bar">
+          <div class="modal-header-title">
+            <i class="fas fa-id-badge"></i> ប័ណ្ណសម្គាល់ខ្លួនគ្រូឧទ្ទេស / បុគ្គលិក (Staff ID Card)
+          </div>
+          <button class="modal-close-icon" onclick="closeStmsModal()">&times;</button>
+        </div>
+
+        <div class="modal-body-scroll" style="padding:18px 22px;">
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; margin-bottom:18px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:240px;">
+              <span style="font-size:0.8rem; font-weight:700; color:#1e3a8a; white-space:nowrap;">
+                <i class="fas fa-chalkboard-teacher"></i> បុគ្គលិក / គ្រូ៖
+              </span>
+              <select class="form-input" style="height:34px; font-size:0.82rem; padding:3px 8px; flex:1;" onchange="viewStaffCard(this.value)">
+                ${selectorList.map((item, idx) => `
+                  <option value="${escapeHtml(item.id)}" ${item.id === s.id ? 'selected' : ''}>
+                    ${idx + 1}. ${escapeHtml(item.nameKh || item.nameEn || item.id)} (${escapeHtml(item.id || item.username)})
+                  </option>
+                `).join('')}
+              </select>
+            </div>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <button class="btn btn-outline" style="height:32px; padding:0 10px; font-size:0.78rem;" ${prevStaff ? `onclick="viewStaffCard('${escapeHtml(prevStaff.id)}')"` : 'disabled style="opacity:0.4; cursor:not-allowed;"'}>
+                ‹ មុន
+              </button>
+              <span style="font-size:0.75rem; color:#64748b; font-weight:700; padding:0 4px;">
+                ${currentIndex + 1}/${selectorList.length}
+              </span>
+              <button class="btn btn-outline" style="height:32px; padding:0 10px; font-size:0.78rem;" ${nextStaff ? `onclick="viewStaffCard('${escapeHtml(nextStaff.id)}')"` : 'disabled style="opacity:0.4; cursor:not-allowed;"'}>
+                បន្ទាប់ ›
+              </button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:center; margin:10px 0 15px 0;">
+            ${renderStaffIdCardHtml(s, { variant: 'single', cardId: 'printableCard' })}
+          </div>
+        </div>
+
+        <div class="modal-footer-bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${isAdminUser && s.role === 'trainer' ? `
+              <button class="btn btn-outline" style="color:#2563eb; border-color:#93c5fd; font-size:0.8rem; height:34px;" onclick="openAdminEditTeacherModal('${escapeHtml(s.id)}')">
+                <i class="fas fa-edit"></i> កែប្រែព័ត៌មាន
+              </button>
+            ` : ''}
+            <a href="${escapeHtml(qrUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="font-size:0.8rem; height:34px; text-decoration:none; display:inline-flex; align-items:center; gap:5px; color:#0284c7; border-color:#7dd3fc;">
+              <i class="fas fa-qrcode"></i> បើកទំព័រ QR
+            </a>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${isAdminUser ? `
+              <button class="btn btn-success" style="font-size:0.82rem; height:34px;" onclick="openBatchStaffIdCardsModal()">
+                <i class="fas fa-layer-group"></i> បោះពុម្ព 10 ប័ណ្ណ/A4
+              </button>
+            ` : ''}
+            <button class="btn btn-primary" style="font-size:0.82rem; height:34px;" onclick="window.print()">
+              <i class="fas fa-print"></i> បោះពុម្ពប័ណ្ណនេះ
+            </button>
+            <button class="btn btn-outline" style="font-size:0.82rem; height:34px;" onclick="closeStmsModal()">បិទ</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  showModal(modalHtml);
+}
+window.viewStaffCard = viewStaffCard;
+
+let batchStaffCardFilterSubject = 'all';
+let batchStaffCardSelectedIds = null;
+
+function getBatchFilteredAndSelectedStaff(subjectCode = batchStaffCardFilterSubject) {
+  const allStaff = getAllEnteredStaff(true);
+  const filtered = (subjectCode && subjectCode !== 'all')
+    ? allStaff.filter(s => s.subject === subjectCode)
+    : allStaff;
+  const selected = batchStaffCardSelectedIds === null
+    ? filtered
+    : filtered.filter(s => batchStaffCardSelectedIds.has(s.id));
+  return { allStaff, filtered, selected };
+}
+
+function updateBatchStaffCardStatsUI() {
+  const { filtered, selected } = getBatchFilteredAndSelectedStaff();
+  const pagesCount = Math.ceil(selected.length / ID_CARDS_PER_A4_PAGE);
+  const selectedEl = document.getElementById('batchStaffCardSelectedCount');
+  const pagesEl = document.getElementById('batchStaffCardPageCount');
+  const printBtn = document.getElementById('batchStaffCardPrintBtn');
+  const printBtnFooter = document.getElementById('batchStaffCardPrintBtnFooter');
+
+  if (selectedEl) selectedEl.textContent = `${selected.length} / ${filtered.length} ប័ណ្ណ`;
+  if (pagesEl) pagesEl.textContent = `${pagesCount} ទំព័រ A4`;
+  const btnText = `បោះពុម្ព 10 ប័ណ្ណ/A4 (${selected.length} ប័ណ្ណ • ${pagesCount} A4)`;
+  [printBtn, printBtnFooter].forEach(btn => {
+    if (!btn) return;
+    btn.disabled = selected.length === 0;
+    const labelSpan = btn.querySelector('.batch-print-btn-text');
+    if (labelSpan) labelSpan.textContent = btnText;
+  });
+}
+
+function toggleBatchStaffCardUser(userId, checkboxEl) {
+  const { filtered } = getBatchFilteredAndSelectedStaff();
+  if (batchStaffCardSelectedIds === null) {
+    batchStaffCardSelectedIds = new Set(filtered.map(s => s.id));
+  }
+  if (checkboxEl && checkboxEl.checked) {
+    batchStaffCardSelectedIds.add(userId);
+  } else {
+    batchStaffCardSelectedIds.delete(userId);
+  }
+  const slot = checkboxEl ? checkboxEl.closest('.id-card-a4-slot') : null;
+  if (slot) slot.classList.toggle('is-deselected', !(checkboxEl && checkboxEl.checked));
+  updateBatchStaffCardStatsUI();
+}
+window.toggleBatchStaffCardUser = toggleBatchStaffCardUser;
+
+function selectAllBatchStaffIdCards(selectAll) {
+  batchStaffCardSelectedIds = selectAll ? null : new Set();
+  openBatchStaffIdCardsModal(batchStaffCardFilterSubject, true);
+}
+window.selectAllBatchStaffIdCards = selectAllBatchStaffIdCards;
+
+function printBatchStaffIdCardsA4() {
+  if (isStudentIdCardOnlyMode()) {
+    showToast('សុំអភ័យទោស! គរុនិស្សិតមិនអាចបោះពុម្ពប័ណ្ណបុគ្គលិកបានទេ។', 'warning');
+    return null;
+  }
+  const { selected } = getBatchFilteredAndSelectedStaff();
+  if (selected.length === 0) {
+    showToast('សូមជ្រើសរើសប័ណ្ណគ្រូឧទ្ទេស / បុគ្គលិកយ៉ាងតិច ១ មុននឹងបោះពុម្ព!', 'warning');
+    return null;
+  }
+  return mountAndPrintA4IdCardSheet(selected, renderStaffIdCardHtml, batchIdCardShowCutLines);
+}
+window.printBatchStaffIdCardsA4 = printBatchStaffIdCardsA4;
+
+function openBatchStaffIdCardsModal(subjectCode = '', preserveSelection = false) {
+  if (isStudentIdCardOnlyMode()) {
+    showToast('សុំអភ័យទោស! គរុនិស្សិតមិនអាចបើកប័ណ្ណគ្រូឧទ្ទេស / បុគ្គលិកបានទេ។', 'warning');
+    return null;
+  }
+  cleanupBatchIdCardsPrint();
+  closeStmsModal();
+
+  batchStaffCardFilterSubject = subjectCode || 'all';
+  if (!preserveSelection) batchStaffCardSelectedIds = null;
+
+  const { allStaff, filtered, selected } = getBatchFilteredAndSelectedStaff(batchStaffCardFilterSubject);
+  const subjects = Array.isArray(KTPTTC_ALL_SUBJECTS) ? KTPTTC_ALL_SUBJECTS : [];
+  const previewPages = chunkArrayForA4(filtered, ID_CARDS_PER_A4_PAGE);
+  const selectedPagesCount = Math.ceil(selected.length / ID_CARDS_PER_A4_PAGE);
+
+  const modalHtml = `
+    <div class="stms-modal-backdrop" id="batchStaffCardsModalBackdrop" onclick="if(event.target===this) closeStmsModal()">
+      <div class="stms-modal-window" style="max-width:1180px; width:96%;">
+        <div class="modal-header-bar">
+          <div class="modal-header-title">
+            <i class="fas fa-id-card-alt"></i> បោះពុម្ពប័ណ្ណសម្គាល់ខ្លួនគ្រូឧទ្ទេស / បុគ្គលិក (១០ ប័ណ្ណ / ១ ទំព័រ A4)
+          </div>
+          <button class="modal-close-icon" onclick="closeStmsModal()">&times;</button>
+        </div>
+
+        <div class="modal-body-scroll" style="padding:18px 20px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px; background:#f8fafc; padding:12px 16px; border-radius:10px; border:1px solid #e2e8f0;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-size:0.85rem; font-weight:700; color:#1e3a8a;"><i class="fas fa-filter"></i> មុខវិជ្ជា៖</span>
+              <select class="form-input" style="height:36px; font-size:0.85rem; width:auto; min-width:200px;" onchange="openBatchStaffIdCardsModal(this.value)">
+                <option value="all" ${batchStaffCardFilterSubject === 'all' ? 'selected' : ''}>គ្រូឧទ្ទេស និងបុគ្គលិកទាំងអស់ (${allStaff.length} នាក់)</option>
+                ${subjects.map(subj => `
+                  <option value="${escapeHtml(subj.code)}" ${subj.code === batchStaffCardFilterSubject ? 'selected' : ''}>${escapeHtml(subj.code)} - ${escapeHtml(subj.nameKh)}</option>
+                `).join('')}
+              </select>
+              <button class="btn btn-outline" style="height:34px; padding:0 10px; font-size:0.8rem;" onclick="selectAllBatchStaffIdCards(true)">
+                <i class="fas fa-check-double"></i> ជ្រើសទាំងអស់
+              </button>
+              <button class="btn btn-outline" style="height:34px; padding:0 10px; font-size:0.8rem;" onclick="selectAllBatchStaffIdCards(false)">
+                <i class="fas fa-times"></i> ដកចេញទាំងអស់
+              </button>
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.8rem; color:#334155; font-weight:600; cursor:pointer; padding:4px 8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px;">
+                <input type="checkbox" ${batchIdCardShowCutLines ? 'checked' : ''} onchange="toggleBatchCutLines(this.checked)">
+                បន្ទាត់កាត់ (Cut Lines)
+              </label>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-size:0.78rem; font-weight:700; color:#0f172a; background:#e0f2fe; border:1px solid #bae6fd; padding:5px 10px; border-radius:6px;">
+                <i class="fas fa-file-alt" style="color:#0284c7;"></i>
+                <span id="batchStaffCardSelectedCount">${selected.length} / ${filtered.length} ប័ណ្ណ</span> •
+                <span id="batchStaffCardPageCount">${selectedPagesCount} ទំព័រ A4</span> (Portrait 5 × 2)
+              </span>
+              <button class="btn btn-primary" id="batchStaffCardPrintBtn" onclick="printBatchStaffIdCardsA4()" ${selected.length === 0 ? 'disabled' : ''}>
+                <i class="fas fa-print"></i> <span class="batch-print-btn-text">បោះពុម្ព 10 ប័ណ្ណ/A4 (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="id-cards-a4-preview-scroll${batchIdCardShowCutLines ? ' with-cut-lines' : ''}" id="batchCardsPreviewScroll">
+            ${previewPages.length === 0 ? `
+              <div style="text-align:center; padding:40px 20px; color:#64748b; background:#ffffff; border-radius:8px;">
+                <i class="fas fa-id-card" style="font-size:2.4rem; color:#cbd5e1; margin-bottom:10px; display:block;"></i>
+                <div style="font-weight:700; color:#334155;">មិនមានទិន្នន័យគ្រូឧទ្ទេស / បុគ្គលិកនៅក្នុងតម្រងនេះទេ</div>
+              </div>
+            ` : previewPages.map((pageCards, pageIdx) => `
+              <div class="id-cards-a4-sheet-preview">
+                <div class="id-cards-a4-page-header">
+                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 52mm × 80.4mm)</span>
+                  <span style="background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:999px; font-size:0.72rem;">
+                    ${pageCards.length} / ${ID_CARDS_PER_A4_PAGE} ប័ណ្ណ
+                  </span>
+                </div>
+                <div class="id-cards-a4-grid">
+                  ${pageCards.map(s => {
+                    const isChecked = batchStaffCardSelectedIds === null || batchStaffCardSelectedIds.has(s.id);
+                    return `
+                      <div class="id-card-a4-slot${isChecked ? '' : ' is-deselected'}">
+                        <label class="id-card-select-toggle no-print" title="ជ្រើសរើស / មិនជ្រើសរើសប័ណ្ណនេះ">
+                          <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleBatchStaffCardUser('${escapeHtml(s.id)}', this)">
+                          <span>ជ្រើស</span>
+                        </label>
+                        ${renderStaffIdCardHtml(s, { variant: 'a4' })}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="modal-footer-bar" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <span style="font-size:0.78rem; color:#64748b;">
+            <i class="fas fa-info-circle" style="color:#0284c7;"></i> គន្លឹះ៖ ពេលបោះពុម្ព សូមជ្រើសរើសក្រដាស <strong>A4 ផ្ដេក (Landscape)</strong>។
+          </span>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline" onclick="closeStmsModal()">បិទ</button>
+            <button class="btn btn-primary" id="batchStaffCardPrintBtnFooter" onclick="printBatchStaffIdCardsA4()" ${selected.length === 0 ? 'disabled' : ''}>
+              <i class="fas fa-print"></i> <span class="batch-print-btn-text">បោះពុម្ព 10 ប័ណ្ណ/A4 (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  showModal(modalHtml);
+}
+window.openBatchStaffIdCardsModal = openBatchStaffIdCardsModal;
 
 // Edit Trainee Status (Active, Suspended, Graduated, Withdrawn)
 function editTraineeStatus(id) {
@@ -10384,7 +10765,11 @@ function renderRbacTableOnly() {
                       <button class="btn btn-outline" style="height:28px; padding:0 8px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="viewTraineeCard('${escapeHtml(u.studentId || u.id)}')" title="មើលប័ណ្ណសម្គាល់ខ្លួន (ID Card)">
                         <i class="fas fa-id-card"></i> កាត
                       </button>
-                    ` : ''}
+                    ` : `
+                      <button class="btn btn-outline" style="height:28px; padding:0 8px; font-size:0.75rem; color:#2563eb; border-color:#93c5fd;" onclick="viewStaffCard('${escapeHtml(u.id)}')" title="មើលប័ណ្ណសម្គាល់ខ្លួន (Staff ID Card)">
+                        <i class="fas fa-id-card"></i> កាត
+                      </button>
+                    `}
                     <button class="btn btn-outline" style="height:28px; padding:0 8px; font-size:0.75rem;" onclick="openEditUserModal('${u.id}')" title="កែប្រែ Username &amp; ប្តូរពាក្យសម្ងាត់">
                       <i class="fas fa-key"></i> កែប្រែ
                     </button>
@@ -13329,6 +13714,9 @@ function renderTrainerPortalView(container) {
           </div>
         </div>
         <div class="trainee-hero-actions">
+          <button class="btn-hero-action btn-hero-glass" onclick="viewStaffCard('${escapeHtml(tr.id)}')" title="មើល និងបោះពុម្ពប័ណ្ណសម្គាល់ខ្លួន">
+            <i class="fas fa-id-card"></i> កាតសម្គាល់ខ្លួន
+          </button>
           <button class="btn-hero-action btn-hero-sky" onclick="openTeacherTimetableModal()" title="មើលកាលវិភាគបង្រៀន">
             <i class="fas fa-calendar-alt"></i> កាលវិភាគ
           </button>

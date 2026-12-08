@@ -132,7 +132,7 @@ function unmarkRegDeletedIds(stmsObj, clearMap) {
         else localStorage.setItem(STMS_PENDING_DELETES_KEY, JSON.stringify(next));
       }
     }
-  } catch (e) {}
+  } catch (e) { }
   try {
     const rawClr = localStorage.getItem(STMS_PENDING_CLEARS_KEY);
     const saved = rawClr ? JSON.parse(rawClr) : {};
@@ -141,7 +141,7 @@ function unmarkRegDeletedIds(stmsObj, clearMap) {
       saved[k] = Array.from(new Set(merged.map(x => String(x || '').trim()).filter(Boolean)));
     });
     localStorage.setItem(STMS_PENDING_CLEARS_KEY, JSON.stringify(saved));
-  } catch (e) {}
+  } catch (e) { }
 }
 
 // Background Cloud Sync to MongoDB & Server Storage
@@ -165,7 +165,7 @@ async function syncStmsToServer(stmsObj, clearTombstones = null) {
             syncData.clearTombstones = parsedClr;
           }
         }
-      } catch (e) {}
+      } catch (e) { }
     }
 
     if (Array.isArray(syncData.lessons)) {
@@ -216,7 +216,7 @@ async function fetchServerStmsDataForRegistration() {
         const rawDel = localStorage.getItem(STMS_PENDING_DELETES_KEY);
         const parsed = rawDel ? JSON.parse(rawDel) : [];
         pendingDeletes = Array.isArray(parsed) ? parsed.filter(e => e && (now - Number(e.ts || 0) < STMS_PENDING_DELETE_TTL_MS)) : [];
-      } catch (e) {}
+      } catch (e) { }
 
       const buildBlocked = (tombstoneKey) => {
         const set = new Set((Array.isArray(srv[tombstoneKey]) ? srv[tombstoneKey] : []).map(normalizeRegKey).filter(Boolean));
@@ -247,7 +247,7 @@ async function fetchServerStmsDataForRegistration() {
           if (!u) return false;
           if (deletedUsers.has(normalizeRegKey(u.id || u.username)) || deletedUsers.has(normalizeRegKey(u.username))) return false;
           if ((u.role === 'trainee' || u.role === 'student') &&
-              [u.studentId, u.id, u.username].some(k => deletedTrainees.has(normalizeRegKey(k)))) {
+            [u.studentId, u.id, u.username].some(k => deletedTrainees.has(normalizeRegKey(k)))) {
             return false;
           }
           return true;

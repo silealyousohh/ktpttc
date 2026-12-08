@@ -1529,7 +1529,7 @@ async function readStmsPublicDirectory() {
     if (collection) {
       const doc = await collection.findOne(
         { _id: 'stms_store' },
-        { projection: { 'data.trainees': 1, 'data.users': 1, 'data.deletedTraineeIds': 1, 'data.deletedUserIds': 1 } }
+        { projection: { 'data.trainees': 1, 'data.users': 1, 'data.subjects': 1, 'data.teachers': 1, 'data.deletedTraineeIds': 1, 'data.deletedUserIds': 1 } }
       );
       if (doc && doc.data) {
         return applyTombstoneFiltersToStore(doc.data);
@@ -1589,6 +1589,66 @@ app.get(['/api/stms/trainee-qr', '/api/stms/trainee-qr/:id'], async (req, res) =
       return res.status(404).json({ success: false, message: 'រកមិនឃើញព័ត៌មានគរុនិស្សិតនេះទេ' });
     }
     res.json({ success: true, trainee });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+/** Find a single trainer/staff member's safe public profile fields for QR code verification. */
+function findPublicStaffQrInfo(data, rawId) {
+  const target = String(rawId || '').trim().toLowerCase();
+  if (!target || !data || typeof data !== 'object') return null;
+  const blockedUsers = collectIdSet(data.deletedUserIds);
+  if (blockedUsers.has(target)) return null;
+
+  const users = Array.isArray(data.users) ? data.users : [];
+  const teachers = Array.isArray(data.teachers) ? data.teachers : [];
+  const subjects = Array.isArray(data.subjects) ? data.subjects : [];
+
+  const record = users.find(u => {
+    if (!u || u.role === 'trainee' || u.role === 'student') return false;
+    const keys = [u.id, u.username].filter(Boolean).map(normalizeStmsKey);
+    if (keys.some(k => blockedUsers.has(k))) return false;
+    return keys.includes(target);
+  });
+  if (!record) return null;
+
+  let photo = (typeof record.photo === 'string' && record.photo.trim() && !record.photo.includes('undefined')) ? record.photo.trim() : '';
+  if (!photo && teachers.length > 0) {
+    const trMatch = teachers.find(t => t && ((t.id && normalizeStmsKey(t.id) === normalizeStmsKey(record.id)) || (t.nameKh && record.nameKh && t.nameKh === record.nameKh)));
+    if (trMatch && typeof trMatch.photo === 'string' && trMatch.photo.trim() && !trMatch.photo.includes('undefined')) {
+      photo = trMatch.photo.trim();
+    }
+  }
+
+  const subjMatch = record.subject ? subjects.find(s => s && normalizeStmsKey(s.code) === normalizeStmsKey(record.subject)) : null;
+  const specialty = record.specialty || (subjMatch && subjMatch.nameKh) || record.subjectName || record.qualification || record.subject || record.roleLabel || 'គ្រូឧទ្ទេស';
+
+  return {
+    id: record.id || String(rawId).trim(),
+    nameKh: record.nameKh || '',
+    nameEn: record.nameEn || '',
+    gender: record.gender || '',
+    dob: record.dob || '',
+    roleLabel: record.role === 'trainer' ? 'គ្រូឧទ្ទេស' : (record.roleLabel || 'បុគ្គលិក'),
+    specialty,
+    photo,
+    status: record.status || 'active'
+  };
+}
+
+app.get(['/api/stms/staff-qr', '/api/stms/staff-qr/:id'], async (req, res) => {
+  try {
+    const rawId = req.params.id || (req.query && req.query.id) || '';
+    if (!String(rawId).trim()) {
+      return res.status(400).json({ success: false, message: 'សូមបញ្ចូលអត្តលេខគ្រូឧទ្ទេស ឬបុគ្គលិក (Staff ID)' });
+    }
+    const data = await readStmsPublicDirectory();
+    const staff = findPublicStaffQrInfo(data, rawId);
+    if (!staff) {
+      return res.status(404).json({ success: false, message: 'រកមិនឃើញព័ត៌មានគ្រូឧទ្ទេស ឬបុគ្គលិកនេះទេ' });
+    }
+    res.json({ success: true, staff });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

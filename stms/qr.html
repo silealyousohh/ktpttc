@@ -275,7 +275,7 @@
           class="qr-header-logo" onerror="this.src='assets/ktpttc-header-logo.png'">
         <div class="qr-verified-pill">
           <i class="fas fa-qrcode"></i>
-          <span>ព័ត៌មានគរុនិស្សិត (QR Code Verification)</span>
+          <span id="qrHeaderPillText">ព័ត៌មានគរុនិស្សិត (QR Code Verification)</span>
         </div>
       </header>
 
@@ -367,6 +367,47 @@
       window.location.href = nextUrl.toString();
     }
 
+    function renderStaffProfile(s) {
+      const pill = document.getElementById('qrHeaderPillText');
+      if (pill) pill.textContent = 'ព័ត៌មានគ្រូឧទ្ទេស / បុគ្គលិក (QR Code Verification)';
+      const container = document.getElementById('qrContentArea');
+      const photoUrl = resolvePhotoUrl(s.photo);
+      const genderText = String(s.gender || '-').trim() || '-';
+      const avatarEmoji = genderText === 'ស្រី' ? '👩‍🏫' : '👨‍🏫';
+      const photoHtml = photoUrl
+        ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(s.nameKh)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"><div class="photo-fallback" style="display:none;">${avatarEmoji}</div>`
+        : `<div class="photo-fallback">${avatarEmoji}</div>`;
+
+      container.innerHTML = `
+        <div class="photo-wrap">${photoHtml}</div>
+
+        <div class="student-name-block">
+          <h1 class="student-name-kh">${escapeHtml(s.nameKh || '-')}</h1>
+          ${s.nameEn ? `<div class="student-name-en">${escapeHtml(s.nameEn)}</div>` : ''}
+          <div class="student-id-chip">តួនាទី៖ ${escapeHtml(s.roleLabel || 'គ្រូឧទ្ទេស')} &bull; ${escapeHtml(s.id || '-')}</div>
+        </div>
+
+        <div class="info-list">
+          <div class="info-row">
+            <span class="info-label"><i class="fas fa-user-tie"></i> គោត្តនាម-នាម</span>
+            <span class="info-value">${escapeHtml(s.nameKh || s.nameEn || '-')}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label"><i class="fas fa-venus-mars"></i> ភេទ</span>
+            <span class="info-value">${escapeHtml(genderText)}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label"><i class="fas fa-cake-candles"></i> ថ្ងៃខែឆ្នាំកំណើត</span>
+            <span class="info-value">${escapeHtml(formatDob(s.dob))}</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label"><i class="fas fa-graduation-cap"></i> ឯកទេស</span>
+            <span class="info-value">${escapeHtml(s.specialty || 'គ្រូឧទ្ទេស')}</span>
+          </div>
+        </div>
+      `;
+    }
+
     function renderTraineeProfile(t) {
       const container = document.getElementById('qrContentArea');
       const photoUrl = resolvePhotoUrl(t.photo);
@@ -409,12 +450,28 @@
     async function loadTraineeQrProfile() {
       const params = new URLSearchParams(window.location.search);
       const id = (params.get('id') || '').trim();
+      const type = (params.get('type') || '').trim().toLowerCase();
+      if (type === 'staff') {
+        const pill = document.getElementById('qrHeaderPillText');
+        if (pill) pill.textContent = 'ព័ត៌មានគ្រូឧទ្ទេស / បុគ្គលិក (QR Code Verification)';
+      }
       if (!id) {
-        renderLookupPrompt('មិនទាន់មានអត្តលេខគរុនិស្សិតនៅក្នុងតំណ QR ទេ', false);
+        renderLookupPrompt(type === 'staff' ? 'មិនទាន់មានអត្តលេខបុគ្គលិកនៅក្នុងតំណ QR ទេ' : 'មិនទាន់មានអត្តលេខគរុនិស្សិតនៅក្នុងតំណ QR ទេ', false);
         return;
       }
 
       try {
+        if (type === 'staff') {
+          const endpoint = `${getApiBase()}/api/stms/staff-qr?id=${encodeURIComponent(id)}`;
+          const res = await fetch(endpoint, { cache: 'no-store' });
+          const json = await res.json().catch(() => null);
+          if (!res.ok || !json || !json.success || !json.staff) {
+            renderLookupPrompt((json && json.message) || 'រកមិនឃើញព័ត៌មានគ្រូឧទ្ទេស ឬបុគ្គលិកនេះទេ', true);
+            return;
+          }
+          renderStaffProfile(json.staff);
+          return;
+        }
         const endpoint = `${getApiBase()}/api/stms/trainee-qr?id=${encodeURIComponent(id)}`;
         const res = await fetch(endpoint, { cache: 'no-store' });
         const json = await res.json().catch(() => null);

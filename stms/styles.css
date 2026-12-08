@@ -1001,6 +1001,92 @@ body:has(.admin-portal-container) .stms-content-viewport {
   letter-spacing: 0.25px;
 }
 
+/* Staff / Trainer ID Card Overlay (662:1024 exact coordinate mapping) */
+.trainee-id-card.trainee-id-card-staff .staff-card-photo-box {
+  left: 35.42%;
+  top: 22.42%;
+  transform: none;
+  width: 29.25%;
+  height: 21.38%;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-name {
+  top: 50.8%;
+  left: 36.2%;
+  width: 36.2%;
+  font-size: 11px;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-gender {
+  top: 50.8%;
+  left: 81.1%;
+  width: 14%;
+  font-size: 11px;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-name-en {
+  top: 55.1%;
+  left: 39.2%;
+  width: 53%;
+  font-size: 10px;
+  letter-spacing: 0.2px;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-dob {
+  top: 59.3%;
+  left: 37.3%;
+  width: 52%;
+  font-size: 11px;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-specialty {
+  top: 63.0%;
+  left: 27.2%;
+  width: 65%;
+  font-size: 10.5px;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-qr-wrap {
+  position: absolute;
+  left: 11.4%;
+  top: 73.3%;
+  width: 16.5%;
+  z-index: 1;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-qr-box {
+  border-radius: 3px;
+  padding: 2px;
+  box-shadow: none;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-photo-box {
+  border-width: 0;
+  border-radius: 0;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name,
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-gender,
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-dob {
+  font-size: 7.7px;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name-en {
+  font-size: 7px;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty {
+  font-size: 7.3px;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-qr-box {
+  padding: 0.45mm;
+  border-radius: 0.7mm;
+}
+
 /* Batch Modal A4 Page Preview (5 cols x 2 rows Portrait Cards) */
 .id-cards-a4-preview-scroll {
   overflow-x: auto;
