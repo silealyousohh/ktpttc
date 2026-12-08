@@ -967,10 +967,10 @@ body:has(.admin-portal-container) .stms-content-viewport {
   line-height: 1;
 }
 
-/* 10 Portrait Cards per A4 Landscape Sheet (5 cols x 2 rows, 52mm x 80.4mm exact 662:1024 ratio) */
+/* 10 Portrait Cards per A4 Landscape Sheet (5 cols x 2 rows, 53.5mm x 82.8mm exact 662:1024 ratio) */
 .trainee-id-card.id-card-a4-item {
-  width: 52mm;
-  height: 80.4mm;
+  width: 53.5mm;
+  height: 82.8mm;
   border-radius: 2.2mm;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
   flex-shrink: 0;
@@ -983,12 +983,12 @@ body:has(.admin-portal-container) .stms-content-viewport {
 
 .trainee-id-card.id-card-a4-item .id-card-field-id,
 .trainee-id-card.id-card-a4-item .id-card-field-dob {
-  font-size: 7.7px;
+  font-size: 7.9px;
 }
 
 .trainee-id-card.id-card-a4-item .id-card-field-name,
 .trainee-id-card.id-card-a4-item .id-card-field-gender {
-  font-size: 8px;
+  font-size: 8.3px;
 }
 
 .trainee-id-card.id-card-a4-item .id-card-qr-box {
@@ -997,7 +997,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
 }
 
 .trainee-id-card.id-card-a4-item .id-card-verified {
-  font-size: 4.3px;
+  font-size: 4.5px;
   letter-spacing: 0.25px;
 }
 
@@ -1071,15 +1071,15 @@ body:has(.admin-portal-container) .stms-content-viewport {
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name,
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-gender,
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-dob {
-  font-size: 7.7px;
+  font-size: 7.9px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name-en {
-  font-size: 7px;
+  font-size: 7.2px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty {
-  font-size: 7.3px;
+  font-size: 7.6px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-qr-box {
@@ -1100,7 +1100,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
 
 .id-cards-a4-sheet-preview {
   width: fit-content;
-  min-width: 282mm;
+  min-width: 292mm;
   background: #ffffff;
   margin: 0 auto 18px auto;
   padding: 5mm 5mm 6mm 5mm;
@@ -1126,15 +1126,15 @@ body:has(.admin-portal-container) .stms-content-viewport {
 
 .id-cards-a4-grid {
   display: grid;
-  grid-template-columns: repeat(5, 52mm);
-  gap: 4mm 3.5mm;
+  grid-template-columns: repeat(5, 53.5mm);
+  gap: 4mm 3mm;
   justify-content: center;
 }
 
 .id-card-a4-slot {
   position: relative;
-  width: 52mm;
-  height: 80.4mm;
+  width: 53.5mm;
+  height: 82.8mm;
   box-sizing: border-box;
   transition: opacity 0.15s ease, filter 0.15s ease;
 }
@@ -2688,16 +2688,25 @@ body:has(.admin-portal-container) .stms-content-viewport {
   color: #ffffff;
 }
 
-.id-cards-a4-print-only-sheet {
+.id-cards-a4-print-only-sheet,
+.single-id-card-print-only-sheet {
   display: none;
 }
 
-@page a4IdCardSheet {
-  size: A4 landscape;
-  margin: 7mm;
-}
-
 @media print {
+  html,
+  body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
   body * {
     visibility: hidden;
   }
@@ -2753,6 +2762,35 @@ body:has(.admin-portal-container) .stms-content-viewport {
     border: none !important;
   }
 
+  /* Single Card & QR Sheet Print Mode (clones out of clipped modals) */
+  body.printing-single-id-card>*:not(#singleIdCardPrintSheet) {
+    display: none !important;
+  }
+
+  body.printing-single-id-card #singleIdCardPrintSheet,
+  body.printing-single-id-card #singleIdCardPrintSheet * {
+    visibility: visible !important;
+  }
+
+  body.printing-single-id-card #singleIdCardPrintSheet {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    width: 100% !important;
+    padding: 8mm 0 0 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-single-id-card #singleIdCardPrintSheet #printableCard,
+  body.printing-single-id-card #singleIdCardPrintSheet #printableQrCard {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    border: 0.25mm solid #cbd5e1 !important;
+  }
+
   /* Multi-Page 10 Portrait Cards per A4 Landscape Sheet (5 cols x 2 rows) */
   body.printing-a4-id-cards>*:not(#batchIdCardsPrintSheet) {
     display: none !important;
@@ -2770,21 +2808,26 @@ body:has(.admin-portal-container) .stms-content-viewport {
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
-    page: a4IdCardSheet;
   }
 
   .id-cards-a4-page-print {
     display: grid !important;
-    grid-template-columns: repeat(5, 52mm) !important;
-    grid-template-rows: repeat(2, 80.4mm) !important;
-    gap: 4mm 3.5mm !important;
+    grid-template-columns: repeat(5, 53.5mm) !important;
+    grid-auto-rows: 82.8mm !important;
+    gap: 4mm 3mm !important;
     justify-content: center !important;
-    align-content: center !important;
+    align-content: start !important;
     width: 100% !important;
-    padding: 2mm 0 !important;
+    padding: 1mm 0 !important;
+    margin: 0 !important;
     box-sizing: border-box !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  #batchIdCardsPrintSheet.with-cut-lines .trainee-id-card.id-card-a4-item {
+    outline: 0.25mm dashed #64748b !important;
+    outline-offset: 1.2mm !important;
   }
 
   .id-cards-a4-page-print:not(:last-child) {

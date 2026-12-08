@@ -3489,7 +3489,7 @@ function openTraineeQrModal(id = null) {
             <button class="btn btn-success" style="font-size:0.8rem; height:34px;" onclick="downloadTraineeQrPng('${escapeHtml(t.id)}')">
               <i class="fas fa-download"></i> ទាញយក PNG
             </button>
-            <button class="btn btn-primary" style="font-size:0.8rem; height:34px;" onclick="window.print()">
+            <button class="btn btn-primary" style="font-size:0.8rem; height:34px;" onclick="printSingleIdCardElement('printableQrCard')">
               <i class="fas fa-print"></i> បោះពុម្ព QR
             </button>
             <button class="btn btn-outline" style="font-size:0.8rem; height:34px;" onclick="closeStmsModal()">បិទ</button>
@@ -3556,7 +3556,7 @@ function viewTraineeCard(id = null) {
                 <i class="fas fa-layer-group"></i> បោះពុម្ព 10 ប័ណ្ណ/A4 (${escapeHtml(t.className || 'ទាំងអស់')})
               </button>
             `}
-            <button class="btn btn-primary" style="font-size:0.82rem; height:34px;" onclick="window.print()">
+            <button class="btn btn-primary" style="font-size:0.82rem; height:34px;" onclick="printSingleIdCardElement('printableCard')">
               <i class="fas fa-print"></i> បោះពុម្ពប័ណ្ណនេះ
             </button>
             <button class="btn btn-outline" style="font-size:0.82rem; height:34px;" onclick="closeStmsModal()">
@@ -3691,14 +3691,70 @@ window.toggleBatchCutLines = toggleBatchCutLines;
 function cleanupBatchIdCardsPrint() {
   if (document.body) {
     document.body.classList.remove('printing-a4-id-cards');
+    document.body.classList.remove('printing-single-id-card');
   }
   const sheet = document.getElementById('batchIdCardsPrintSheet');
   if (sheet) sheet.remove();
+  const singleSheet = document.getElementById('singleIdCardPrintSheet');
+  if (singleSheet) singleSheet.remove();
+  const pageStyle = document.getElementById('idCardPrintPageStyle');
+  if (pageStyle) pageStyle.remove();
 }
+
+function setDynamicPrintPageRule(cssRuleText) {
+  let pageStyle = document.getElementById('idCardPrintPageStyle');
+  if (!pageStyle) {
+    pageStyle = document.createElement('style');
+    pageStyle.id = 'idCardPrintPageStyle';
+    if (document.head) document.head.appendChild(pageStyle);
+  }
+  pageStyle.textContent = cssRuleText;
+}
+
+function waitForImagesAndPrint(rootEl) {
+  const imgs = rootEl ? Array.from(rootEl.querySelectorAll('img')) : [];
+  const pending = imgs.filter(img => !img.complete).map(img => new Promise(resolve => {
+    img.addEventListener('load', resolve, { once: true });
+    img.addEventListener('error', resolve, { once: true });
+    setTimeout(resolve, 1500);
+  }));
+  Promise.all(pending).then(() => {
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  });
+}
+
+function printSingleIdCardElement(elementId = 'printableCard') {
+  const src = document.getElementById(elementId);
+  if (!src) {
+    window.print();
+    return null;
+  }
+  cleanupBatchIdCardsPrint();
+  setDynamicPrintPageRule('@page { size: A4 portrait; margin: 12mm; }');
+
+  const sheet = document.createElement('div');
+  sheet.id = 'singleIdCardPrintSheet';
+  sheet.className = 'single-id-card-print-only-sheet';
+  const clone = src.cloneNode(true);
+  sheet.appendChild(clone);
+
+  document.body.appendChild(sheet);
+  document.body.classList.add('printing-single-id-card');
+
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('afterprint', cleanupBatchIdCardsPrint, { once: true });
+  }
+  waitForImagesAndPrint(sheet);
+  return sheet;
+}
+window.printSingleIdCardElement = printSingleIdCardElement;
 
 function mountAndPrintA4IdCardSheet(items, renderCardFn, useCutLines) {
   const pages = chunkArrayForA4(items, ID_CARDS_PER_A4_PAGE);
   cleanupBatchIdCardsPrint();
+  setDynamicPrintPageRule('@page { size: A4 landscape; margin: 5mm; }');
 
   const sheet = document.createElement('div');
   sheet.id = 'batchIdCardsPrintSheet';
@@ -3717,9 +3773,7 @@ function mountAndPrintA4IdCardSheet(items, renderCardFn, useCutLines) {
   }
 
   showToast(`កំពុងរៀបចំបោះពុម្ព ${items.length} ប័ណ្ណ (${pages.length} ទំព័រ A4 • ១០ ប័ណ្ណ/ទំព័រ)...`, 'info');
-  setTimeout(() => {
-    window.print();
-  }, 250);
+  waitForImagesAndPrint(sheet);
 
   return { sheet, pageCount: pages.length, cardCount: items.length };
 }
@@ -3820,7 +3874,7 @@ function openBatchIdCardsModal(className = '', preserveSelection = false) {
             ` : previewPages.map((pageCards, pageIdx) => `
               <div class="id-cards-a4-sheet-preview">
                 <div class="id-cards-a4-page-header">
-                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 52mm × 80.4mm)</span>
+                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 53.5mm × 82.8mm)</span>
                   <span style="background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:999px; font-size:0.72rem;">
                     ${pageCards.length} / ${ID_CARDS_PER_A4_PAGE} ប័ណ្ណ
                   </span>
@@ -4039,7 +4093,7 @@ function viewStaffCard(id = null) {
                 <i class="fas fa-layer-group"></i> បោះពុម្ព 10 ប័ណ្ណ/A4
               </button>
             ` : ''}
-            <button class="btn btn-primary" style="font-size:0.82rem; height:34px;" onclick="window.print()">
+            <button class="btn btn-primary" style="font-size:0.82rem; height:34px;" onclick="printSingleIdCardElement('printableCard')">
               <i class="fas fa-print"></i> បោះពុម្ពប័ណ្ណនេះ
             </button>
             <button class="btn btn-outline" style="font-size:0.82rem; height:34px;" onclick="closeStmsModal()">បិទ</button>
@@ -4190,7 +4244,7 @@ function openBatchStaffIdCardsModal(subjectCode = '', preserveSelection = false)
             ` : previewPages.map((pageCards, pageIdx) => `
               <div class="id-cards-a4-sheet-preview">
                 <div class="id-cards-a4-page-header">
-                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 52mm × 80.4mm)</span>
+                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 53.5mm × 82.8mm)</span>
                   <span style="background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:999px; font-size:0.72rem;">
                     ${pageCards.length} / ${ID_CARDS_PER_A4_PAGE} ប័ណ្ណ
                   </span>
