@@ -3732,7 +3732,7 @@ function printSingleIdCardElement(elementId = 'printableCard') {
     return null;
   }
   cleanupBatchIdCardsPrint();
-  setDynamicPrintPageRule('@page { size: A4 portrait; margin: 12mm; }');
+  setDynamicPrintPageRule('@page { size: A4 portrait; margin: 0; }');
 
   const sheet = document.createElement('div');
   sheet.id = 'singleIdCardPrintSheet';
@@ -3754,7 +3754,7 @@ window.printSingleIdCardElement = printSingleIdCardElement;
 function mountAndPrintA4IdCardSheet(items, renderCardFn, useCutLines) {
   const pages = chunkArrayForA4(items, ID_CARDS_PER_A4_PAGE);
   cleanupBatchIdCardsPrint();
-  setDynamicPrintPageRule('@page { size: A4 landscape; margin: 5mm; }');
+  setDynamicPrintPageRule('@page { size: A4 landscape; margin: 0; }');
 
   const sheet = document.createElement('div');
   sheet.id = 'batchIdCardsPrintSheet';
@@ -3874,7 +3874,7 @@ function openBatchIdCardsModal(className = '', preserveSelection = false) {
             ` : previewPages.map((pageCards, pageIdx) => `
               <div class="id-cards-a4-sheet-preview">
                 <div class="id-cards-a4-page-header">
-                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 53.5mm × 82.8mm)</span>
+                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 51.2mm × 79.2mm • គែម 10mm)</span>
                   <span style="background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:999px; font-size:0.72rem;">
                     ${pageCards.length} / ${ID_CARDS_PER_A4_PAGE} ប័ណ្ណ
                   </span>
@@ -4295,7 +4295,7 @@ function openBatchStaffIdCardsModal(subjectCode = '', preserveSelection = false)
             ` : previewPages.map((pageCards, pageIdx) => `
               <div class="id-cards-a4-sheet-preview">
                 <div class="id-cards-a4-page-header">
-                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 53.5mm × 82.8mm)</span>
+                  <span><i class="fas fa-file"></i> ទំព័រ A4 ទី ${pageIdx + 1} / ${previewPages.length} (A4 Landscape • ១០ កាតបញ្ឈរ 51.2mm × 79.2mm • គែម 10mm)</span>
                   <span style="background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:999px; font-size:0.72rem;">
                     ${pageCards.length} / ${ID_CARDS_PER_A4_PAGE} ប័ណ្ណ
                   </span>
