@@ -387,11 +387,12 @@ function sendImmediateStmsDelete(type, ids = [], deleteAll = false) {
   entries.push({ reqId, type, tombstoneKey, ids: cleanIds, deleteAll: Boolean(deleteAll), ts: Date.now() });
   writePendingDeleteEntries(entries);
 
+  const deleteBody = JSON.stringify({ type, ids: cleanIds, deleteAll: Boolean(deleteAll) });
   return fetch(getStmsApiUrl('/api/stms/delete'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    keepalive: true,
-    body: JSON.stringify({ type, ids: cleanIds, deleteAll: Boolean(deleteAll) })
+    keepalive: deleteBody.length < 60000,
+    body: deleteBody
   }).then(async res => {
     if (res && res.ok) {
       const latest = readPendingDeleteEntries().filter(e => e.reqId !== reqId);
@@ -858,32 +859,40 @@ function saveData(syncToServerBool = true) {
       }
     } catch (quotaErr) {
       console.warn('LocalStorage quota exceeded, optimizing payload with external file references...', quotaErr);
-      const safeData = JSON.parse(JSON.stringify(stmsData));
-      if (Array.isArray(safeData.lessons)) {
-        safeData.lessons.forEach(l => {
-          if (l && l.fileData && l.fileData.length > 50000) {
-            l.fileData = null;
-            l.hasStoredFile = true;
+      try {
+        const safeData = JSON.parse(JSON.stringify(stmsData));
+        const stripOversized = (obj) => {
+          ['lessons', 'assignments', 'books'].forEach(colKey => {
+            if (Array.isArray(obj[colKey])) {
+              obj[colKey].forEach(item => {
+                if (item && item.fileData && item.fileData.length > 50000) {
+                  item.fileData = null;
+                  item.hasStoredFile = true;
+                }
+              });
+            }
+          });
+        };
+        stripOversized(safeData);
+        try {
+          localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(safeData));
+        } catch (secondQuotaErr) {
+          if (Array.isArray(safeData.trainees)) {
+            safeData.trainees.forEach(t => {
+              if (t && typeof t.photo === 'string' && t.photo.length > 50000) t.photo = '';
+            });
           }
-        });
-      }
-      if (Array.isArray(safeData.assignments)) {
-        safeData.assignments.forEach(a => {
-          if (a && a.fileData && a.fileData.length > 50000) {
-            a.fileData = null;
-            a.hasStoredFile = true;
+          if (Array.isArray(safeData.users)) {
+            safeData.users.forEach(u => {
+              if (u && typeof u.photo === 'string' && u.photo.length > 50000) u.photo = '';
+              if (u && typeof u.avatar === 'string' && u.avatar.length > 50000) u.avatar = u.gender === 'ស្រី' ? '👩‍🏫' : '👨‍🏫';
+            });
           }
-        });
+          localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(safeData));
+        }
+      } catch (lsErr) {
+        console.warn('Skipping localStorage cache after repeated quota error (IndexedDB & Server still persist):', lsErr);
       }
-      if (Array.isArray(safeData.books)) {
-        safeData.books.forEach(b => {
-          if (b && b.fileData && b.fileData.length > 50000) {
-            b.fileData = null;
-            b.hasStoredFile = true;
-          }
-        });
-      }
-      localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(safeData));
     }
 
     // 3. Persist complete unstripped snapshot to IndexedDB
@@ -1799,6 +1808,11 @@ function renderSidebar() {
 
   sidebarNav.innerHTML = menuHtml;
 }
+
+function getStmsViewportContainer() {
+  return document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea');
+}
+window.getStmsViewportContainer = getStmsViewportContainer;
 
 // Navigation View Controller
 function navigateView(viewName) {
@@ -5738,7 +5752,7 @@ window.getSlotDeliveryMode = getSlotDeliveryMode;
 function handleAdminTimetableClassChange(val) {
   currentAdminTimetableClassFilter = val;
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'timetable') {
     renderTimetableView(document.getElementById('mainContentArea'));
   }
@@ -5747,7 +5761,7 @@ function handleAdminTimetableClassChange(val) {
 function handleAdminTimetableDayChange(day) {
   currentAdminTimetableDayFilter = day;
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'timetable') {
     renderTimetableView(document.getElementById('mainContentArea'));
   }
@@ -5756,7 +5770,7 @@ function handleAdminTimetableDayChange(day) {
 function handleAdminTimetableSemesterChange(sem) {
   currentAdminTimetableSemesterFilter = sem;
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'timetable') {
     renderTimetableView(document.getElementById('mainContentArea'));
   }
@@ -5770,7 +5784,7 @@ window.handleAdminTimetableSemesterChange = handleAdminTimetableSemesterChange;
 function handleAdminTimetableDeliveryModeChange(mode) {
   currentAdminTimetableDeliveryModeFilter = mode;
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'timetable') {
     renderTimetableView(document.getElementById('mainContentArea'));
   }
@@ -5940,7 +5954,7 @@ function deleteTimetableSlot(slotId) {
     sendImmediateStmsDelete('timetables', removedSlotIds);
     showToast('🗑️ បានលុបម៉ោងបង្រៀនចេញពីកាលវិភាគដោយជោគជ័យ!', 'info');
     if (currentView === 'admin-portal') {
-      renderAdminPortalView(document.getElementById('stmsContentViewport'));
+      renderAdminPortalView(getStmsViewportContainer());
     } else if (currentView === 'timetable') {
       renderTimetableView(document.getElementById('mainContentArea'));
     }
@@ -6262,7 +6276,7 @@ function generateStandardTimetableTemplate(className, targetSemester = null) {
   saveData();
   showToast(`✅ បានបង្កើតកាលវិភាគគំរូ «${effectiveSemester}» សម្រាប់ «${targetClass}» ដោយជោគជ័យ!`, 'success');
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'timetable') {
     renderTimetableView(document.getElementById('mainContentArea'));
   }
@@ -6526,7 +6540,7 @@ function submitExecuteResetTimetable() {
 
   // Refresh active view
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'timetable') {
     renderTimetableView(document.getElementById('mainContentArea'));
   }
@@ -6904,7 +6918,7 @@ function submitSaveTimetableSlot() {
   showToast('✅ បានរក្សាទុកម៉ោងបង្រៀនក្នុងកាលវិភាគដោយជោគជ័យ!', 'success');
 
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'timetable') {
     renderTimetableView(document.getElementById('mainContentArea'));
   }
@@ -11103,16 +11117,20 @@ function renderCohortsView(container) {
     </div>
 
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:20px;">
-      ${stmsData.cohorts.map(c => `
+      ${(Array.isArray(stmsData.cohorts) ? stmsData.cohorts : []).map(c => {
+        const roomsText = Array.isArray(c.rooms) ? (c.rooms.length ? c.rooms.join(', ') : '-') : (c.rooms || '-');
+        const classesText = Array.isArray(c.classes) ? (c.classes.length ? c.classes.join(', ') : 'មិនទាន់មានថ្នាក់') : (c.classes || 'មិនទាន់មានថ្នាក់');
+        return `
         <div style="background:#ffffff; border-radius:12px; border:1px solid var(--border-color); padding:20px;">
-          <h3 style="color:#1e3a8a; font-size:1.1rem; margin-bottom:8px;">${c.nameKh}</h3>
-          <p style="font-size:0.85rem; color:#64748b; margin-bottom:12px;">ប្រភេទ៖ <strong>${c.type}</strong></p>
+          <h3 style="color:#1e3a8a; font-size:1.1rem; margin-bottom:8px;">${c.nameKh || c.id || 'ជំនាន់សិក្សា'}</h3>
+          <p style="font-size:0.85rem; color:#64748b; margin-bottom:12px;">ប្រភេទ៖ <strong>${c.type || 'កម្មវិធីបណ្តុះបណ្តាល'}</strong></p>
           <div style="font-size:0.82rem; line-height:1.8;">
-            <div>🏫 បន្ទប់សិក្សា៖ <strong>${c.rooms.join(', ')}</strong></div>
-            <div>👥 ថ្នាក់រៀន៖ <strong>${c.classes.join(', ')}</strong></div>
+            <div>🏫 បន្ទប់សិក្សា៖ <strong>${roomsText}</strong></div>
+            <div>👥 ថ្នាក់រៀន៖ <strong>${classesText}</strong></div>
           </div>
         </div>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   `;
 }
@@ -12706,7 +12724,7 @@ function executeBulkImport(role) {
     if (currentView === 'trainers') {
       renderTrainersView(document.getElementById('mainContentArea'));
     } else if (currentView === 'admin-portal') {
-      renderAdminPortalView(document.getElementById('stmsContentViewport'));
+      renderAdminPortalView(getStmsViewportContainer());
     } else {
       navigateView('trainers');
     }
@@ -12761,7 +12779,7 @@ function executeBulkImport(role) {
     if (currentView === 'trainees') {
       renderTraineesView(document.getElementById('mainContentArea'));
     } else if (currentView === 'admin-portal') {
-      renderAdminPortalView(document.getElementById('stmsContentViewport'));
+      renderAdminPortalView(getStmsViewportContainer());
     } else {
       navigateView('trainees');
     }
@@ -20074,7 +20092,7 @@ function saveAdminStudent(e) {
   showToast(`🎉 បានចុះឈ្មោះគរុនិស្សិត «${nameKh}» ដោយជោគជ័យ!`, 'success');
   openAdminStudentModal();
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   }
 }
 
@@ -20166,7 +20184,7 @@ function updateAdminStudent(id, e) {
   showToast(`✅ បានធ្វើបច្ចុប្បន្នភាពព័ត៌មាន «${t.nameKh}» ដោយជោគជ័យ!`, 'success');
   openAdminStudentModal();
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   }
 }
 
@@ -20182,7 +20200,7 @@ function deleteAdminStudent(id) {
   showToast(`🗑️ បានលុបទិន្នន័យគរុនិស្សិត «${t.nameKh}» ដោយជោគជ័យ!`, 'info');
   openAdminStudentModal();
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   }
 }
 
@@ -20642,7 +20660,7 @@ function saveClassModal(event, isEdit, origName) {
   openAdminCohortModal();
 
   if (currentView === 'trainees') {
-    renderTraineesView(document.getElementById('stmsContentViewport'));
+    renderTraineesView(getStmsViewportContainer());
   }
 }
 window.saveClassModal = saveClassModal;
@@ -20712,7 +20730,7 @@ function confirmDeleteClass(className) {
   openAdminCohortModal();
 
   if (currentView === 'trainees') {
-    renderTraineesView(document.getElementById('stmsContentViewport'));
+    renderTraineesView(getStmsViewportContainer());
   }
 }
 window.confirmDeleteClass = confirmDeleteClass;
@@ -21361,7 +21379,7 @@ function publishAdminMasterGrades() {
   showToast('🎉 បានផ្ទៀងផ្ទាត់ និងអនុម័តតារាងពិន្ទុជាផ្លូវការទូទាំងវិទ្យាស្ថាន! គរុនិស្សិតទាំងអស់អាចពិនិត្យពិន្ទុក្នុងគណនីបានភ្លាមៗ។', 'success');
   openAdminGradingModal();
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   }
 }
 
@@ -21522,7 +21540,7 @@ function resolveAdminStudentRequest(reqId, action) {
   saveData();
   openAdminRequestsModal('students');
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   }
 }
 
@@ -21644,7 +21662,7 @@ function importAdminDataJSON(inputEl) {
           showToast('🎉 បានស្តារទិន្នន័យប្រព័ន្ធដោយជោគជ័យ!', 'success');
           closeStmsModal();
           if (currentView === 'admin-portal') {
-            renderAdminPortalView(document.getElementById('stmsContentViewport'));
+            renderAdminPortalView(getStmsViewportContainer());
           }
         }
       } else {
@@ -21844,7 +21862,7 @@ function saveAdminSubjectTeacher(subjCode) {
   showToast(`✅ បានចាត់តាំងមុខវិជ្ជា «${subj ? subj.nameKh : subjCode}» ជូន «${tr ? tr.nameKh : ''}» ដោយជោគជ័យ!`, 'success');
   closeStmsModal();
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   }
 }
 
@@ -22637,9 +22655,9 @@ function confirmResetAllSubjects() {
   openAdminSubjectsCatalogModal();
 
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'trainers') {
-    renderTrainersView(document.getElementById('stmsContentViewport'));
+    renderTrainersView(getStmsViewportContainer());
   }
 }
 window.confirmResetAllSubjects = confirmResetAllSubjects;
@@ -22984,9 +23002,9 @@ function saveSubjectModal(event, isEdit, origCode) {
   openAdminSubjectsCatalogModal();
 
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'trainers') {
-    renderTrainersView(document.getElementById('stmsContentViewport'));
+    renderTrainersView(getStmsViewportContainer());
   }
 }
 window.saveSubjectModal = saveSubjectModal;
@@ -23033,11 +23051,11 @@ function confirmDeleteSubject(subjectCode) {
   openAdminSubjectsCatalogModal();
 
   if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   } else if (currentView === 'trainers') {
-    renderTrainersView(document.getElementById('stmsContentViewport'));
+    renderTrainersView(getStmsViewportContainer());
   } else if (currentView === 'trainees') {
-    renderTraineesView(document.getElementById('stmsContentViewport'));
+    renderTraineesView(getStmsViewportContainer());
   }
 }
 window.confirmDeleteSubject = confirmDeleteSubject;
@@ -23348,7 +23366,7 @@ function saveAdminTransferStudent(studentId, e) {
   if (currentView === 'trainees') {
     renderTraineesView(document.getElementById('mainContentArea'));
   } else if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(getStmsViewportContainer());
   }
 }
 window.saveAdminTransferStudent = saveAdminTransferStudent;

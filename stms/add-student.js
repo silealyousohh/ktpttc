@@ -327,8 +327,10 @@ function saveStudentsToStorage(list, shouldSync = false) {
       stmsObj = JSON.parse(JSON.stringify(window.KTPTTC_INITIAL_DATA || {}));
     }
     stmsObj.trainees = list;
-    localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-    localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(list));
+    saveRegStmsToLocalStorage(stmsObj);
+    try {
+      localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(list));
+    } catch (lsErr) {}
     if (shouldSync) {
       syncStmsToServer(stmsObj);
     }
@@ -358,7 +360,7 @@ function getSavedTeachers() {
         const cleanUsers = parsed.users.filter(u => !u || !mockFacultyPairs.some(m => m.id === u.id && m.nameKh === u.nameKh));
         if (cleanUsers.length !== parsed.users.length) {
           parsed.users = cleanUsers;
-          localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(parsed));
+          saveRegStmsToLocalStorage(parsed);
         }
         return cleanUsers.filter(u => u && u.role === 'trainer');
       }
@@ -1054,7 +1056,7 @@ function saveQuickClass(event) {
     }
 
     unmarkRegDeletedIds(stmsObj, { deletedClasses: [name] });
-    localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
+    saveRegStmsToLocalStorage(stmsObj);
     syncStmsToServer(stmsObj, { deletedClasses: [name] });
     populateDynamicClasses(name);
     closeQuickModal();
@@ -1159,7 +1161,7 @@ function saveQuickSubject(event) {
     }
 
     unmarkRegDeletedIds(stmsObj, { deletedSubjectCodes: [code] });
-    localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
+    saveRegStmsToLocalStorage(stmsObj);
     syncStmsToServer(stmsObj, { deletedSubjectCodes: [code] });
     populateDynamicSubjects(code);
     closeQuickModal();
@@ -2477,7 +2479,7 @@ function handleExcelImport(input) {
   const isTeacher = currentRegistrationRole === 'teacher';
 
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
       let rows = [];
 
@@ -2534,7 +2536,15 @@ function handleExcelImport(input) {
       if (isTeacher) {
         // ================= IMPORT TEACHERS =================
         let imported = 0;
-        let nextNum = stmsObj.users.filter(u => u.role === 'trainer').length + 1;
+        let nextNum = 0;
+        stmsObj.users.forEach(u => {
+          const m = String((u && u.id) || '').match(/USR-TRN-(\d+)/i);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > nextNum) nextNum = n;
+          }
+        });
+        nextNum += 1;
 
         dataRows.forEach((cols, idx) => {
           if (!cols || cols.length === 0) return;
@@ -2600,13 +2610,17 @@ function handleExcelImport(input) {
           deletedUserIds: stmsObj.users.map(u => u && (u.id || u.username)).filter(Boolean)
         };
         unmarkRegDeletedIds(stmsObj, trnImportClears);
-        localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-        syncStmsToServer(stmsObj, trnImportClears);
-        showToast(`🎉 បាននាំចូលទិន្នន័យគ្រូឧទ្ទេសចំនួន ${imported} នាក់ពី Excel/CSV ដោយជោគជ័យ!`, 'success');
-        setTimeout(() => {
-          sessionStorage.setItem('stms_target_view', 'trainers');
-          window.location.href = 'index.html';
-        }, 1200);
+        saveRegStmsToLocalStorage(stmsObj);
+        const trnSynced = await syncStmsToServer(stmsObj, trnImportClears);
+        if (trnSynced) {
+          showToast(`🎉 បាននាំចូលទិន្នន័យគ្រូឧទ្ទេសចំនួន ${imported} នាក់ពី Excel/CSV ដោយជោគជ័យ!`, 'success');
+          setTimeout(() => {
+            sessionStorage.setItem('stms_target_view', 'trainers');
+            window.location.href = 'index.html';
+          }, 1200);
+        } else {
+          showToast(`⚠️ បាននាំចូលគ្រូឧទ្ទេស ${imported} នាក់ក្នុងម៉ាស៊ីន ប៉ុន្តែមិនអាចភ្ជាប់ Server បានទេ!`, 'warning');
+        }
 
       } else {
         // ================= IMPORT STUDENTS =================
@@ -2713,14 +2727,20 @@ function handleExcelImport(input) {
           deletedUserIds: stmsObj.users.map(u => u && (u.id || u.username)).filter(Boolean)
         };
         unmarkRegDeletedIds(stmsObj, stuImportClears);
-        localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-        syncStmsToServer(stmsObj, stuImportClears);
-        localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(stmsObj.trainees));
-        showToast(`🎉 បាននាំចូលទិន្នន័យសិស្សចំនួន ${imported} នាក់ពី Excel/CSV ដោយជោគជ័យ!`, 'success');
-        setTimeout(() => {
-          sessionStorage.setItem('stms_target_view', 'trainees');
-          window.location.href = 'index.html';
-        }, 1200);
+        saveRegStmsToLocalStorage(stmsObj);
+        try {
+          localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(stmsObj.trainees));
+        } catch (lsErr) {}
+        const stuSynced = await syncStmsToServer(stmsObj, stuImportClears);
+        if (stuSynced) {
+          showToast(`🎉 បាននាំចូលទិន្នន័យសិស្សចំនួន ${imported} នាក់ពី Excel/CSV ដោយជោគជ័យ!`, 'success');
+          setTimeout(() => {
+            sessionStorage.setItem('stms_target_view', 'trainees');
+            window.location.href = 'index.html';
+          }, 1200);
+        } else {
+          showToast(`⚠️ បាននាំចូលសិស្ស ${imported} នាក់ក្នុងម៉ាស៊ីន ប៉ុន្តែមិនអាចភ្ជាប់ Server បានទេ!`, 'warning');
+        }
       }
 
     } catch (err) {

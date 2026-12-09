@@ -4208,6 +4208,55 @@ body.dark-mode .pagination-ellipsis {
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 </style>
+<script>
+function getPlaceholderSvg(text) {
+    const safeText = (text || 'Image').replace(/</g, '').replace(/>/g, '');
+    return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="%231e293b"/><text x="50%" y="50%" fill="%2394a3b8" font-family="sans-serif" font-size="18" text-anchor="middle" dominant-baseline="middle">${encodeURIComponent(safeText)}</text></svg>`;
+}
+function handleImageFallback(img, fallbackText) {
+    if (!img) return;
+    const originalSrc = img.getAttribute('data-original-src') || img.src || '';
+    const retryCount = parseInt(img.getAttribute('data-retry-count') || '0', 10);
+    if (retryCount === 0) {
+        img.setAttribute('data-original-src', originalSrc);
+        img.setAttribute('data-retry-count', '1');
+        let fileId = null;
+        const dMatch = originalSrc.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (dMatch && dMatch[1]) fileId = dMatch[1];
+        if (!fileId) {
+            const idMatch = originalSrc.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
+            if (idMatch && idMatch[1]) fileId = idMatch[1];
+        }
+        if (fileId) {
+            img.src = `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`;
+            return;
+        }
+    }
+    img.onerror = null;
+    img.src = getPlaceholderSvg(fallbackText || 'Image Unavailable');
+}
+function getDriveImageUrl(url) {
+    if (!url || typeof url !== 'string') return getPlaceholderSvg('No Image');
+    url = url.trim();
+    if (!url) return getPlaceholderSvg('No Image');
+    if (url.startsWith('data:image')) return url;
+    if (url.includes('googleusercontent.com/d/')) return url;
+    let fileId = null;
+    const dMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (dMatch && dMatch[1] && dMatch[1] !== 'undefined') fileId = dMatch[1];
+    if (!fileId) {
+        const idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
+        if (idMatch && idMatch[1] && idMatch[1] !== 'undefined') fileId = idMatch[1];
+    }
+    if (!fileId && /^[a-zA-Z0-9_-]{25,50}$/.test(url)) fileId = url;
+    if (fileId) return `https://lh3.googleusercontent.com/d/${fileId}`;
+    if (url.includes('dropbox.com')) return url.replace(/\?dl=0$/, '?raw=1').replace(/&dl=0$/, '&raw=1');
+    return url;
+}
+window.getPlaceholderSvg = getPlaceholderSvg;
+window.handleImageFallback = handleImageFallback;
+window.getDriveImageUrl = getDriveImageUrl;
+</script>
 
 </head>
 <body>
@@ -4365,7 +4414,7 @@ body.dark-mode .pagination-ellipsis {
             <!-- Card 1 -->
             <div class="cpd-card">
                 <div class="cpd-img-wrap">
-                    <img src="./cpd-p1.jpg" alt="CPD Course 1" class="cpd-img" loading="lazy">
+                    <img src="./Background.jpg" alt="CPD Course 1" class="cpd-img" loading="lazy" onerror="handleImageFallback(this, 'CPD Course')">
                 </div>
                 <div class="cpd-content">
                     <h3 class="cpd-card-title">ប្រកាសស្តីពីការជ្រើសរើស «គរុកោសល្យ និងវគ្គបណ្តុះបណ្តាលបែបថ្មី» ជំនាន់ទី១២</h3>
@@ -4380,7 +4429,7 @@ body.dark-mode .pagination-ellipsis {
             <!-- Card 2 -->
             <div class="cpd-card">
                 <div class="cpd-img-wrap">
-                    <img src="./cpd-p2.jpg" alt="BEPT Proficiency Test" class="cpd-img" loading="lazy">
+                    <img src="./login_bg.jpg" alt="BEPT Proficiency Test" class="cpd-img" loading="lazy" onerror="handleImageFallback(this, 'BEPT')">
                 </div>
                 <div class="cpd-content">
                     <h3 class="cpd-card-title">📣 កម្មវិធីត្រៀមប្រឡងសមត្ថភាព BEPT បើកទទួលចុះឈ្មោះហើយ!</h3>
@@ -4395,7 +4444,7 @@ body.dark-mode .pagination-ellipsis {
             <!-- Card 3 -->
             <div class="cpd-card">
                 <div class="cpd-img-wrap">
-                    <img src="./cpd-p3.jpg" alt="General English Program" class="cpd-img" loading="lazy">
+                    <img src="./structure_poster.jpg" alt="General English Program" class="cpd-img" loading="lazy" onerror="handleImageFallback(this, 'BTEC')">
                 </div>
                 <div class="cpd-content">
                     <h3 class="cpd-card-title">BTEC Foreign Languages (BFL) – កម្មវិធីភាសាអង់គ្លេសទូទៅ និយាយដោយទំនុកចិត្ត, រៀនដោយគុណភាព</h3>
@@ -4439,7 +4488,7 @@ body.dark-mode .pagination-ellipsis {
             <div class="home-history-grid">
                 <div class="home-history-img-col">
                     <div class="home-history-img-wrap">
-                        <img id="home-history-img" src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" data-original-src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" referrerpolicy="no-referrer" alt="School History" onerror="handleImageFallback(this, 'School History')">
+                        <img id="home-history-img" src="https://lh3.googleusercontent.com/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0" data-original-src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" referrerpolicy="no-referrer" alt="School History" onerror="handleImageFallback(this, 'School History')">
                         <div class="home-history-badge">
                             <i class="fas fa-landmark"></i> <span data-lang="establishedBadge">ស្ថាបនាឡើងក្នុងឆ្នាំ ១៩៩០</span>
                         </div>
@@ -4447,13 +4496,13 @@ body.dark-mode .pagination-ellipsis {
                     <!-- 3 Horizontal Thumbnail Images Row Below Main Image -->
                     <div class="home-history-thumbs-row">
                         <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                            <img src="https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link" referrerpolicy="no-referrer" alt="អគារ និងបរិវេណសាលា" onerror="handleImageFallback(this, 'Campus')">
+                            <img src="https://lh3.googleusercontent.com/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW" data-original-src="https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link" referrerpolicy="no-referrer" alt="អគារ និងបរិវេណសាលា" onerror="handleImageFallback(this, 'Campus')">
                         </div>
                         <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                            <img src="https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link" referrerpolicy="no-referrer" alt="បណ្ណាល័យសិក្សាស្រាវជ្រាវ" onerror="handleImageFallback(this, 'Library')">
+                            <img src="https://lh3.googleusercontent.com/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ" data-original-src="https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link" referrerpolicy="no-referrer" alt="បណ្ណាល័យសិក្សាស្រាវជ្រាវ" onerror="handleImageFallback(this, 'Library')">
                         </div>
                         <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                            <img src="https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link" referrerpolicy="no-referrer" alt="បន្ទប់បច្ចេកវិទ្យាព័ត៌មានវិទ្យា" onerror="handleImageFallback(this, 'IT Lab')">
+                            <img src="https://lh3.googleusercontent.com/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP" data-original-src="https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link" referrerpolicy="no-referrer" alt="បន្ទប់បច្ចេកវិទ្យាព័ត៌មានវិទ្យា" onerror="handleImageFallback(this, 'IT Lab')">
                         </div>
                     </div>
                 </div>
@@ -4740,7 +4789,7 @@ body.dark-mode .pagination-ellipsis {
             <!-- Card 1 -->
             <div class="cpd-card">
                 <div class="cpd-img-wrap">
-                    <img src="./cpd-p1.jpg" alt="CPD Course 1" class="cpd-img" loading="lazy">
+                    <img src="./Background.jpg" alt="CPD Course 1" class="cpd-img" loading="lazy" onerror="handleImageFallback(this, 'CPD Course')">
                 </div>
                 <div class="cpd-content">
                     <h3 class="cpd-card-title">ប្រកាសស្តីពីការជ្រើសរើស «គរុកោសល្យ និងវគ្គបណ្តុះបណ្តាលបែបថ្មី» ជំនាន់ទី១២</h3>
@@ -4755,7 +4804,7 @@ body.dark-mode .pagination-ellipsis {
             <!-- Card 2 -->
             <div class="cpd-card">
                 <div class="cpd-img-wrap">
-                    <img src="./cpd-p2.jpg" alt="BEPT Proficiency Test" class="cpd-img" loading="lazy">
+                    <img src="./login_bg.jpg" alt="BEPT Proficiency Test" class="cpd-img" loading="lazy" onerror="handleImageFallback(this, 'BEPT')">
                 </div>
                 <div class="cpd-content">
                     <h3 class="cpd-card-title">📣 កម្មវិធីត្រៀមប្រឡងសមត្ថភាព BEPT បើកទទួលចុះឈ្មោះហើយ!</h3>
@@ -4770,7 +4819,7 @@ body.dark-mode .pagination-ellipsis {
             <!-- Card 3 -->
             <div class="cpd-card">
                 <div class="cpd-img-wrap">
-                    <img src="./cpd-p3.jpg" alt="General English Program" class="cpd-img" loading="lazy">
+                    <img src="./structure_poster.jpg" alt="General English Program" class="cpd-img" loading="lazy" onerror="handleImageFallback(this, 'BTEC')">
                 </div>
                 <div class="cpd-content">
                     <h3 class="cpd-card-title">BTEC Foreign Languages (BFL) – កម្មវិធីភាសាអង់គ្លេសទូទៅ និយាយដោយទំនុកចិត្ត, រៀនដោយគុណភាព</h3>
@@ -4814,7 +4863,7 @@ body.dark-mode .pagination-ellipsis {
             <div class="home-history-grid">
                 <div class="home-history-img-col">
                     <div class="home-history-img-wrap">
-                        <img id="home-history-img" src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" data-original-src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" referrerpolicy="no-referrer" alt="School History" onerror="handleImageFallback(this, 'School History')">
+                        <img id="home-history-img" src="https://lh3.googleusercontent.com/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0" data-original-src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" referrerpolicy="no-referrer" alt="School History" onerror="handleImageFallback(this, 'School History')">
                         <div class="home-history-badge">
                             <i class="fas fa-landmark"></i> <span data-lang="establishedBadge">ស្ថាបនាឡើងក្នុងឆ្នាំ ១៩៩០</span>
                         </div>
@@ -4822,13 +4871,13 @@ body.dark-mode .pagination-ellipsis {
                     <!-- 3 Horizontal Thumbnail Images Row Below Main Image -->
                     <div class="home-history-thumbs-row">
                         <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                            <img src="https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link" referrerpolicy="no-referrer" alt="អគារ និងបរិវេណសាលា" onerror="handleImageFallback(this, 'Campus')">
+                            <img src="https://lh3.googleusercontent.com/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW" data-original-src="https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link" referrerpolicy="no-referrer" alt="អគារ និងបរិវេណសាលា" onerror="handleImageFallback(this, 'Campus')">
                         </div>
                         <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                            <img src="https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link" referrerpolicy="no-referrer" alt="បណ្ណាល័យសិក្សាស្រាវជ្រាវ" onerror="handleImageFallback(this, 'Library')">
+                            <img src="https://lh3.googleusercontent.com/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ" data-original-src="https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link" referrerpolicy="no-referrer" alt="បណ្ណាល័យសិក្សាស្រាវជ្រាវ" onerror="handleImageFallback(this, 'Library')">
                         </div>
                         <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                            <img src="https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link" referrerpolicy="no-referrer" alt="បន្ទប់បច្ចេកវិទ្យាព័ត៌មានវិទ្យា" onerror="handleImageFallback(this, 'IT Lab')">
+                            <img src="https://lh3.googleusercontent.com/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP" data-original-src="https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link" referrerpolicy="no-referrer" alt="បន្ទប់បច្ចេកវិទ្យាព័ត៌មានវិទ្យា" onerror="handleImageFallback(this, 'IT Lab')">
                         </div>
                     </div>
                 </div>
@@ -5077,18 +5126,18 @@ body.dark-mode .pagination-ellipsis {
             </div>
             <div class="history-image-col" style="flex: 1.4; min-width: 0; max-width: 100%; width: 100%;">
                 <div class="history-image card" style="margin-bottom: 14px;">
-                    <img id="history-img-element" src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" data-original-src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" referrerpolicy="no-referrer" alt="School History" onerror="handleImageFallback(this, 'School History')">
+                    <img id="history-img-element" src="https://lh3.googleusercontent.com/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0" data-original-src="https://drive.google.com/file/d/1eqv7sSwcybv5OG9HfL1l4s4ugpAgQHG0/view?usp=share_link" referrerpolicy="no-referrer" alt="School History" onerror="handleImageFallback(this, 'School History')">
                 </div>
                 <!-- 3 Horizontal Thumbnail Images Row Below Main Image -->
                 <div class="home-history-thumbs-row">
                     <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                        <img src="https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link" referrerpolicy="no-referrer" alt="អគារ និងបរិវេណសាលា" onerror="handleImageFallback(this, 'Campus')">
+                        <img src="https://lh3.googleusercontent.com/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW" data-original-src="https://drive.google.com/file/d/1PtRTKELxABPews_T9boyDZ9giEUmksRW/view?usp=share_link" referrerpolicy="no-referrer" alt="អគារ និងបរិវេណសាលា" onerror="handleImageFallback(this, 'Campus')">
                     </div>
                     <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                        <img src="https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link" referrerpolicy="no-referrer" alt="បណ្ណាល័យសិក្សាស្រាវជ្រាវ" onerror="handleImageFallback(this, 'Library')">
+                        <img src="https://lh3.googleusercontent.com/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ" data-original-src="https://drive.google.com/file/d/1kgVjaEhJX_pLoDGZlYAwS1BtgKvgPbJZ/view?usp=share_link" referrerpolicy="no-referrer" alt="បណ្ណាល័យសិក្សាស្រាវជ្រាវ" onerror="handleImageFallback(this, 'Library')">
                     </div>
                     <div class="history-thumb-item" onclick="changeHistoryMainPhoto(this, 'https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link')" title="ចុចដើម្បីប្តូររូបភាពធំ">
-                        <img src="https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link" referrerpolicy="no-referrer" alt="បន្ទប់បច្ចេកវិទ្យាព័ត៌មានវិទ្យា" onerror="handleImageFallback(this, 'IT Lab')">
+                        <img src="https://lh3.googleusercontent.com/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP" data-original-src="https://drive.google.com/file/d/1NTMPspAg8K6Ay_UuucKNP_XJgHlCaMCP/view?usp=share_link" referrerpolicy="no-referrer" alt="បន្ទប់បច្ចេកវិទ្យាព័ត៌មានវិទ្យា" onerror="handleImageFallback(this, 'IT Lab')">
                     </div>
                 </div>
             </div>
@@ -5448,7 +5497,7 @@ body.dark-mode .pagination-ellipsis {
                     <div>
                         <div class="book-detail-cover-card">
                             <div style="aspect-ratio: 3/4; width: 100%; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;">
-                                <img id="bookDetailCoverImg" src="" alt="Book Cover" style="width: 100%; height: 100%; object-fit: cover;" onerror="handleImageFallback(this, 'Book Cover')">
+                                <img id="bookDetailCoverImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Book Cover" style="width: 100%; height: 100%; object-fit: cover;" onerror="handleImageFallback(this, 'Book Cover')">
                             </div>
                         </div>
                     </div>
@@ -5806,7 +5855,7 @@ body.dark-mode .pagination-ellipsis {
             </div>
             <div class="modal-body news-modal-body">
                 <div class="news-modal-img-wrap" id="newsModalImgWrap">
-                    <img id="newsModalImg" src="" alt="News Image" class="news-modal-img" referrerpolicy="no-referrer" onerror="handleImageFallback(this, 'News')">
+                    <img id="newsModalImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="News Image" class="news-modal-img" referrerpolicy="no-referrer" onerror="handleImageFallback(this, 'News')">
                 </div>
                 <div class="news-modal-inner">
                     <h2 id="newsModalTitle" class="news-modal-title"></h2>
@@ -5842,7 +5891,7 @@ body.dark-mode .pagination-ellipsis {
                 <button type="button" id="imagePreviewPrevBtn" onclick="navigateLightboxPhoto(-1)" style="display: none; position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; border: 1px solid rgba(255,255,255,0.25); font-size: 1.2rem; cursor: pointer; z-index: 10; transition: all 0.2s; align-items: center; justify-content: center;" title="រូបភាពមុន (Left Arrow)">
                     <i class="fas fa-chevron-left"></i>
                 </button>
-                <img id="imagePreviewImg" src="" alt="Preview" style="max-width: 100%; height: auto; max-height: 80vh; object-fit: contain; display: block; margin: auto; transition: transform 0.25s ease; cursor: zoom-in;" referrerpolicy="no-referrer" onclick="toggleLightboxZoom(this)">
+                <img id="imagePreviewImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Preview" style="max-width: 100%; height: auto; max-height: 80vh; object-fit: contain; display: block; margin: auto; transition: transform 0.25s ease; cursor: zoom-in;" referrerpolicy="no-referrer" onclick="toggleLightboxZoom(this)">
                 <button type="button" id="imagePreviewNextBtn" onclick="navigateLightboxPhoto(1)" style="display: none; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; border: 1px solid rgba(255,255,255,0.25); font-size: 1.2rem; cursor: pointer; z-index: 10; transition: all 0.2s; align-items: center; justify-content: center;" title="រូបភាពបន្ទាប់ (Right Arrow)">
                     <i class="fas fa-chevron-right"></i>
                 </button>
@@ -5857,75 +5906,8 @@ body.dark-mode .pagination-ellipsis {
     <!-- Load JavaScript -->
     <script>
 // ==========================================
-// Utility Functions
+// Utility Functions (Image helpers loaded early in <head>)
 // ==========================================
-// Robust Drive & Image Helpers
-// ==========================================
-
-function getPlaceholderSvg(text) {
-    const safeText = (text || 'Image').replace(/</g, '').replace(/>/g, '');
-    return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="%231e293b"/><text x="50%" y="50%" fill="%2394a3b8" font-family="sans-serif" font-size="18" text-anchor="middle" dominant-baseline="middle">${encodeURIComponent(safeText)}</text></svg>`;
-}
-
-function handleImageFallback(img, fallbackText) {
-    if (!img) return;
-    const originalSrc = img.getAttribute('data-original-src') || img.src || '';
-    const retryCount = parseInt(img.getAttribute('data-retry-count') || '0', 10);
-    
-    if (retryCount === 0) {
-        img.setAttribute('data-original-src', originalSrc);
-        img.setAttribute('data-retry-count', '1');
-        
-        let fileId = null;
-        const dMatch = originalSrc.match(/\/d\/([a-zA-Z0-9_-]+)/);
-        if (dMatch && dMatch[1]) fileId = dMatch[1];
-        if (!fileId) {
-            const idMatch = originalSrc.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
-            if (idMatch && idMatch[1]) fileId = idMatch[1];
-        }
-        
-        if (fileId) {
-            img.src = `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000`;
-            return;
-        }
-    }
-    
-    img.onerror = null;
-    img.src = getPlaceholderSvg(fallbackText || 'Image Unavailable');
-}
-
-function getDriveImageUrl(url) {
-    if (!url || typeof url !== 'string') return getPlaceholderSvg('No Image');
-    url = url.trim();
-    if (!url) return getPlaceholderSvg('No Image');
-
-    if (url.startsWith('data:image')) return url;
-    if (url.includes('googleusercontent.com/d/')) {
-        return url;
-    }
-
-    let fileId = null;
-    const dMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-    if (dMatch && dMatch[1] && dMatch[1] !== 'undefined') {
-        fileId = dMatch[1];
-    }
-    if (!fileId) {
-        const idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
-        if (idMatch && idMatch[1] && idMatch[1] !== 'undefined') {
-            fileId = idMatch[1];
-        }
-    }
-    if (!fileId && /^[a-zA-Z0-9_-]{25,50}$/.test(url)) {
-        fileId = url;
-    }
-    if (fileId) {
-        return `https://lh3.googleusercontent.com/d/${fileId}`;
-    }
-    if (url.includes('dropbox.com')) {
-        return url.replace(/\?dl=0$/, '?raw=1').replace(/&dl=0$/, '&raw=1');
-    }
-    return url;
-}
 
 function changeHistoryMainPhoto(thumbEl, newUrl) {
     if (!newUrl) return;
@@ -7895,7 +7877,7 @@ function renderPublicCoursesGrid(courses) {
     if (!list || list.length === 0) return;
     
     const html = list.map(c => {
-        const imgSrc = getDriveImageUrl(c.image || c.imageUrl || c.poster || './cpd-p1.jpg');
+        const imgSrc = getDriveImageUrl(c.image || c.imageUrl || c.poster || './Background.jpg');
         const m1 = c.meta1 || '';
         const m2 = c.meta2 || '';
         const icon1 = (m1.includes('ម៉ោង') || m1.includes('រយៈពេល')) ? 'fa-user-graduate' : (m1.includes('បច្ចេកវិទ្យា') ? 'fa-laptop-code' : (m1.includes('ភាសា') ? 'fa-book-reader' : 'fa-calendar-alt'));
