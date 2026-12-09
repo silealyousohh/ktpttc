@@ -4556,6 +4556,8 @@ function drawQrCodeOnCardCanvas(ctx, url, x, y, size, { borderColor = null, bord
   ctx.restore();
 }
 
+const ID_CARD_DETAIL_FONT_FAMILY = '"Odor Mean Chey", "Noto Sans Khmer", "Nokora", "Dangrek", "Kantumruy Pro", sans-serif';
+
 function getIdCardPdfRenderSpec(kind, record) {
   const s = record || {};
   const W = ID_CARD_CANVAS_W;
@@ -4577,10 +4579,10 @@ function getIdCardPdfRenderSpec(kind, record) {
       photoBox: { shape: 'circle', x: 0.2606 * W, y: 0.2949 * H, w: 0.4758 * W, h: 0.3076 * H },
       fields: [
         { text: nameKhText, x: 0.356 * W, y: 0.626 * H + 3, maxW: 0.314 * W, fontWeight: '400', fontSize: 9.6 * sc, minFontSize: 13, fontFamily: '"Moul", "Kantumruy Pro", sans-serif', color: '#ffcc00' },
-        { text: genderText, x: 0.755 * W, y: 0.6255 * H + 3, maxW: 0.21 * W, fontWeight: '700', fontSize: 10.2 * sc, minFontSize: 15, fontFamily: '"Kantumruy Pro", sans-serif', color: '#ffffff' },
+        { text: genderText, x: 0.755 * W, y: 0.625 * H + 2, maxW: 0.21 * W, fontWeight: '400', fontSize: 10.6 * sc, minFontSize: 15, fontFamily: ID_CARD_DETAIL_FONT_FAMILY, color: '#ffffff' },
         { text: nameEnText, x: 0.341 * W, y: 0.6715 * H + 3, maxW: 0.62 * W, fontWeight: '700', fontSize: 9.4 * sc, minFontSize: 13, fontFamily: '"Inter", "Kantumruy Pro", sans-serif', color: '#ffffff' },
-        { text: dobText, x: 0.328 * W, y: 0.7175 * H + 3, maxW: 0.344 * W, fontWeight: '700', fontSize: 9.8 * sc, minFontSize: 13, fontFamily: '"Kantumruy Pro", sans-serif', color: '#ffffff' },
-        { text: specialtyText, x: 0.802 * W, y: 0.7175 * H + 3, maxW: 0.175 * W, fontWeight: '700', fontSize: 9.8 * sc, minFontSize: 11, fontFamily: '"Kantumruy Pro", sans-serif', color: '#ffffff' }
+        { text: dobText, x: 0.328 * W, y: 0.717 * H + 2, maxW: 0.344 * W, fontWeight: '400', fontSize: 10.4 * sc, minFontSize: 13, fontFamily: ID_CARD_DETAIL_FONT_FAMILY, color: '#ffffff' },
+        { text: specialtyText, x: 0.802 * W, y: 0.717 * H + 2, maxW: 0.175 * W, fontWeight: '400', fontSize: 10.4 * sc, minFontSize: 11, fontFamily: ID_CARD_DETAIL_FONT_FAMILY, color: '#ffffff' }
       ],
       qr: { url: getStaffQrScanUrl(staffKey), x: 0.097 * W, y: 0.798 * H, size: 0.158 * W, padding: 0, borderColor: null, borderRadius: 4, labelBelow: '' }
     };
@@ -4597,8 +4599,8 @@ function getIdCardPdfRenderSpec(kind, record) {
     fields: [
       { text: s.id || '-', x: 0.466 * W, y: 0.4895 * H + 2, maxW: 0.44 * W, fontWeight: '800', fontSize: 11 * sc, minFontSize: 16, fontFamily: '"Inter", "Kantumruy Pro", sans-serif', color: '#0a3475' },
       { text: s.nameKh || s.nameEn || '-', x: 0.334 * W, y: 0.5235 * H + 2, maxW: 0.382 * W, fontWeight: '800', fontSize: 11.5 * sc, minFontSize: 15, fontFamily: '"Kantumruy Pro", sans-serif', color: '#0a3475' },
-      { text: genderText, x: 0.791 * W, y: 0.5235 * H + 2, maxW: 0.15 * W, fontWeight: '800', fontSize: 11.5 * sc, minFontSize: 16, fontFamily: '"Kantumruy Pro", sans-serif', color: '#0a3475' },
-      { text: dobText, x: 0.353 * W, y: 0.5665 * H + 2, maxW: 0.50 * W, fontWeight: '800', fontSize: 11 * sc, minFontSize: 16, fontFamily: '"Kantumruy Pro", sans-serif', color: '#0a3475' }
+      { text: genderText, x: 0.791 * W, y: 0.5225 * H + 1, maxW: 0.15 * W, fontWeight: '400', fontSize: 11.5 * sc, minFontSize: 16, fontFamily: ID_CARD_DETAIL_FONT_FAMILY, color: '#0a3475' },
+      { text: dobText, x: 0.353 * W, y: 0.5655 * H + 1, maxW: 0.50 * W, fontWeight: '400', fontSize: 11.2 * sc, minFontSize: 16, fontFamily: ID_CARD_DETAIL_FONT_FAMILY, color: '#0a3475' }
     ],
     qr: { url: getTraineeQrScanUrl(s.id), x: 0.092 * W, y: 0.706 * H, size: 0.218 * W, padding: 6, borderColor: '#cbd5e1', borderRadius: 5 * sc, labelBelow: 'SCAN QR' }
   };

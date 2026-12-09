@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Dangrek&family=Nokora:wght@100..900&family=Noto+Sans+Khmer:wght@100..900&family=Odor+Mean+Chey&family=Shrikhand&display=swap');
+
 /**
  * STMS - Student & Teacher Management System
  * សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ (KTPTTC)
@@ -913,17 +915,21 @@ body:has(.admin-portal-container) .stms-content-viewport {
 }
 
 .trainee-id-card .id-card-field-gender {
-  top: 52.35%;
+  top: 52.25%;
   left: 79.1%;
   width: 15%;
+  font-family: 'Odor Mean Chey', 'Noto Sans Khmer', 'Nokora', 'Dangrek', 'Kantumruy Pro', sans-serif;
+  font-weight: 400;
   font-size: 11.5px;
 }
 
 .trainee-id-card .id-card-field-dob {
-  top: 56.65%;
+  top: 56.55%;
   left: 35.3%;
   width: 50%;
-  font-size: 11px;
+  font-family: 'Odor Mean Chey', 'Noto Sans Khmer', 'Nokora', 'Dangrek', 'Kantumruy Pro', sans-serif;
+  font-weight: 400;
+  font-size: 11.2px;
 }
 
 .trainee-id-card .id-card-qr-wrap {
@@ -1035,11 +1041,12 @@ body:has(.admin-portal-container) .stms-content-viewport {
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-gender {
-  top: 62.55%;
+  top: 62.5%;
   left: 75.5%;
   width: 21%;
-  font-size: 10.2px;
-  font-weight: 700;
+  font-family: 'Odor Mean Chey', 'Noto Sans Khmer', 'Nokora', 'Dangrek', 'Kantumruy Pro', sans-serif;
+  font-weight: 400;
+  font-size: 10.6px;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-name-en {
@@ -1057,28 +1064,30 @@ body:has(.admin-portal-container) .stms-content-viewport {
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-dob {
-  top: 71.75%;
+  top: 71.7%;
   left: 32.8%;
   width: 34.4%;
-  font-size: 9.8px;
-  font-weight: 700;
+  font-family: 'Odor Mean Chey', 'Noto Sans Khmer', 'Nokora', 'Dangrek', 'Kantumruy Pro', sans-serif;
+  font-weight: 400;
+  font-size: 10.4px;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-specialty {
-  top: 71.75%;
+  top: 71.7%;
   left: 80.2%;
   width: 17.5%;
-  font-size: 9.8px;
-  font-weight: 700;
+  font-family: 'Odor Mean Chey', 'Noto Sans Khmer', 'Nokora', 'Dangrek', 'Kantumruy Pro', sans-serif;
+  font-weight: 400;
+  font-size: 10.4px;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-specialty.staff-spec-md {
-  font-size: 7.8px;
+  font-size: 8.4px;
   top: 71.95%;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-specialty.staff-spec-lg {
-  font-size: 6.7px;
+  font-size: 7.1px;
   top: 72.1%;
 }
 
@@ -1112,7 +1121,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-gender,
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-dob {
-  font-size: 6.8px;
+  font-size: 7.2px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name-en {
@@ -1124,15 +1133,15 @@ body:has(.admin-portal-container) .stms-content-viewport {
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty {
-  font-size: 6.8px;
+  font-size: 7.2px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty.staff-spec-md {
-  font-size: 5.5px;
+  font-size: 5.9px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty.staff-spec-lg {
-  font-size: 4.8px;
+  font-size: 5.1px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-qr-box {
