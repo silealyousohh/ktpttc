@@ -1183,7 +1183,7 @@
           <button type="button" class="btn-action btn-save" id="btnSubmitForm" onclick="handleUnifiedSave()">
             <i class="fas fa-save" id="btnSubmitIcon"></i> <span id="btnSubmitText">រក្សាទុក</span>
           </button>
-          <a href="index.html" class="btn-action" style="background: #64748b; text-decoration: none;">
+          <a href="index.html" onclick="sessionStorage.setItem('stms_target_view', currentRegistrationRole === 'teacher' ? 'trainers' : 'trainees');" class="btn-action" style="background: #64748b; text-decoration: none;">
             <i class="fas fa-arrow-left"></i> ត្រឡប់ក្រោយ
           </a>
           <button type="button" class="btn-action btn-export-excel" onclick="downloadExcelTemplate()">

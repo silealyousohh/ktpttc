@@ -19536,10 +19536,11 @@ function renderAdminPortalView(container) {
 // --------------------------------------------------------------------------
 function openAdminTeacherModal(autoOpenAdd = false) {
   closeStmsModal();
-  navigateView('trainers');
   if (autoOpenAdd) {
-    setTimeout(openAdminAddTeacherModal, 200);
+    openAdminAddTeacherModal();
+    return;
   }
+  navigateView('trainers');
 }
 
 // Reassign Subject to Teacher
@@ -19593,141 +19594,10 @@ function getNextTeacherId() {
 }
 window.getNextTeacherId = getNextTeacherId;
 
-// Add New Teacher Modal - Direct in-app interactive modal with option to open full page
+// Add New Teacher Controller - Navigates directly to full standard Add Teacher Form
 function openAdminAddTeacherModal() {
   closeStmsModal();
-  const nextId = getNextTeacherId();
-  const subjects = (Array.isArray(stmsData.subjects) && stmsData.subjects.length > 0)
-    ? stmsData.subjects
-    : (typeof KTPTTC_ALL_SUBJECTS !== 'undefined' ? KTPTTC_ALL_SUBJECTS : []);
-  const classes = getAllSystemClasses();
-
-  const modalHtml = `
-    <div class="stms-modal-backdrop" id="adminTeacherAddModal" onclick="if(event.target===this) closeStmsModal()">
-      <div class="stms-modal-window" style="max-width:720px; width:95%; max-height:92vh;">
-        <div class="modal-header-bar" style="background:linear-gradient(135deg, #1e3a8a, #2563eb); color:#fff; border-radius:12px 12px 0 0; padding:16px 22px;">
-          <div class="modal-header-title" style="color:#fff; font-size:1.15rem; display:flex; align-items:center; gap:10px;">
-            <i class="fas fa-chalkboard-teacher" style="color:#67e8f9;"></i>
-            <span>ចុះឈ្មោះគ្រូឧទ្ទេសថ្មី (Register New Teacher / Faculty)</span>
-          </div>
-          <button class="modal-close-icon" onclick="closeStmsModal()" style="color:#fff;">&times;</button>
-        </div>
-        <div class="modal-body-scroll" style="padding:22px; max-height:78vh; overflow-y:auto;">
-          <form novalidate onsubmit="saveAdminTeacher(event)">
-            
-            <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:18px; font-size:0.82rem; color:#1e40af; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-              <div><i class="fas fa-info-circle"></i> បំពេញព័ត៌មានគ្រូឧទ្ទេសថ្មីខាងក្រោម ឬចុចបើកទម្រង់ពេញលេញ។</div>
-              <a href="add-student.html?role=teacher" style="color:#2563eb; font-weight:700; text-decoration:underline;">
-                <i class="fas fa-external-link-alt"></i> បើកទម្រង់ពេញលេញ (Full Form)
-              </a>
-            </div>
-
-            <!-- Row 1: ID & Khmer Name -->
-            <div class="form-grid-2">
-              <div>
-                <label class="form-label">អត្តលេខគ្រូឧទ្ទេស (Teacher ID)*</label>
-                <input type="text" id="trnId" class="form-input" value="${nextId}" required oninput="const u=document.getElementById('trnUsername'); if(u && !u.dataset.manual) u.value = this.value.trim().toLowerCase();">
-              </div>
-              <div>
-                <label class="form-label">គោត្តនាម និងនាម (ខ្មែរ)*</label>
-                <input type="text" id="trnNameKh" class="form-input" placeholder="ឧ. លោក សុខ សាន" required autofocus>
-              </div>
-            </div>
-
-            <!-- Row 2: Latin Name & Gender -->
-            <div class="form-grid-2">
-              <div>
-                <label class="form-label">ឈ្មោះជាអក្សរឡាតាំង (Latin Name)</label>
-                <input type="text" id="trnNameEn" class="form-input" placeholder="ឧ. Sok San">
-              </div>
-              <div>
-                <label class="form-label">ភេទ*</label>
-                <select id="trnGender" class="form-input" required>
-                  <option value="ប្រុស">ប្រុស (Male)</option>
-                  <option value="ស្រី">ស្រី (Female)</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Row 2b: DOB & POB -->
-            <div class="form-grid-2">
-              <div>
-                <label class="form-label">ថ្ងៃខែឆ្នាំកំណើត (Date of Birth)</label>
-                <input type="date" id="trnDob" class="form-input">
-              </div>
-              <div>
-                <label class="form-label">ទីកន្លែងកំណើត (Place of Birth)</label>
-                <input type="text" id="trnPob" class="form-input" placeholder="ឧ. ខេត្តក្រចេះ">
-              </div>
-            </div>
-
-            <!-- Row 3: Subject & Qualification -->
-            <div class="form-grid-2">
-              <div>
-                <label class="form-label">មុខវិជ្ជាទទួលបន្ទុក</label>
-                <select id="trnSubject" class="form-input">
-                  ${subjects.length > 0 ? subjects.map(s => `<option value="${s.code}">${s.code} - ${s.nameKh}</option>`).join('') : '<option value="">-- មិនទាន់មានមុខវិជ្ជា --</option>'}
-                </select>
-              </div>
-              <div>
-                <label class="form-label">កម្រិតវប្បធម៌ / ឯកទេស</label>
-                <input type="text" id="trnQual" class="form-input" placeholder="ឧ. បរិញ្ញាបត្រ, អនុបណ្ឌិត..." value="បរិញ្ញាបត្រ">
-              </div>
-            </div>
-
-            <!-- Row 4: Assigned Classes (Multi-select Checkboxes) -->
-            <div style="margin-bottom:16px;">
-              <label class="form-label" style="display:flex; justify-content:space-between; align-items:center;">
-                <span><i class="fas fa-chalkboard"></i> ថ្នាក់ទទួលបន្ទុកបង្រៀន</span>
-                <span style="font-size:0.75rem; color:#64748b; font-weight:normal;">(អាចជ្រើសរើសលើសពី១)</span>
-              </label>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;">
-                ${classes.length > 0 ? classes.map(cls => `
-                  <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; cursor:pointer; background:#fff; padding:4px 10px; border-radius:6px; border:1px solid #cbd5e1;">
-                    <input type="checkbox" name="trnAssignedClass" value="${escapeHtml(cls)}" checked>
-                    <span>${escapeHtml(cls)}</span>
-                  </label>
-                `).join('') : '<span style="font-size:0.8rem; color:#94a3b8;">មិនទាន់មានថ្នាក់</span>'}
-              </div>
-            </div>
-
-            <!-- Row 5: Phone & Email -->
-            <div class="form-grid-2">
-              <div>
-                <label class="form-label">លេខទូរស័ព្ទ (Phone)</label>
-                <input type="tel" id="trnPhone" class="form-input" placeholder="ឧ. 012 345 678">
-              </div>
-              <div>
-                <label class="form-label">អ៊ីមែល (Email)</label>
-                <input type="email" id="trnEmail" class="form-input" placeholder="ឧ. soksan@ktpttc.edu.kh">
-              </div>
-            </div>
-
-            <!-- Row 6: Username & Password -->
-            <div class="form-grid-2">
-              <div>
-                <label class="form-label">ឈ្មោះគណនី Login (Username)*</label>
-                <input type="text" id="trnUsername" class="form-input" value="${nextId.toLowerCase()}" required autocomplete="off" oninput="this.dataset.manual='true';">
-              </div>
-              <div>
-                <label class="form-label">ពាក្យសម្ងាត់ (Password)*</label>
-                <input type="text" id="trnPassword" class="form-input" value="ktpttc123" required autocomplete="off">
-              </div>
-            </div>
-
-            <div class="modal-footer-bar" style="padding:18px 0 0 0; background:none; border-top:1px solid #e2e8f0; margin-top:14px; display:flex; justify-content:flex-end; gap:10px;">
-              <button type="button" class="btn btn-outline" onclick="closeStmsModal()">បោះបង់</button>
-              <button type="submit" id="btnSaveAdminTeacher" class="btn btn-primary" style="padding:0 22px;">
-                <i class="fas fa-save"></i> រក្សាទុកគ្រូឧទ្ទេសថ្មី
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  `;
-
-  document.body.insertAdjacentHTML('beforeend', modalHtml);
+  window.location.href = 'add-student.html?role=teacher';
 }
 window.openAdminAddTeacherModal = openAdminAddTeacherModal;
 
