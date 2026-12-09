@@ -6,13 +6,14 @@
 
 let currentRegistrationRole = 'student'; // 'student' or 'teacher'
 let currentPhotoData = '';
+let pendingRegServerFetch = null;
 
 document.addEventListener('DOMContentLoaded', () => {
   initCambodiaGeo();
   populateDynamicClasses();
   populateDynamicSubjects();
   setupClassSelector();
-  fetchServerStmsDataForRegistration();
+  pendingRegServerFetch = fetchServerStmsDataForRegistration();
 
   // Check URL query parameters for role & edit ID
   const urlParams = new URLSearchParams(window.location.search);
@@ -109,6 +110,9 @@ function unmarkRegDeletedIds(stmsObj, clearMap) {
   if (Array.isArray(clearMap.deletedTraineeIds) && clearMap.deletedTraineeIds.length > 0 && stmsObj.clearedTraineesAt) {
     delete stmsObj.clearedTraineesAt;
   }
+  if (Array.isArray(clearMap.deletedUserIds) && clearMap.deletedUserIds.length > 0 && stmsObj.clearedTrainersAt) {
+    delete stmsObj.clearedTrainersAt;
+  }
   Object.keys(clearMap).forEach(tKey => {
     const ids = Array.isArray(clearMap[tKey]) ? clearMap[tKey].filter(Boolean) : [];
     if (ids.length === 0) return;
@@ -144,14 +148,42 @@ function unmarkRegDeletedIds(stmsObj, clearMap) {
   } catch (e) { }
 }
 
-// Background Cloud Sync to MongoDB & Server Storage
+// Save STMS snapshot to localStorage safely with quota fallback
+function saveRegStmsToLocalStorage(stmsObj) {
+  try {
+    localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
+    return true;
+  } catch (quotaErr) {
+    console.warn('LocalStorage quota tight, stripping large file blobs for cache:', quotaErr);
+    try {
+      const compact = JSON.parse(JSON.stringify(stmsObj));
+      ['lessons', 'assignments', 'books'].forEach(colKey => {
+        if (Array.isArray(compact[colKey])) {
+          compact[colKey].forEach(item => {
+            if (item && item.fileData && item.fileData.length > 50000) {
+              item.fileData = null;
+              item.hasStoredFile = true;
+            }
+          });
+        }
+      });
+      localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(compact));
+      return true;
+    } catch (e) {
+      console.error('Failed saving localStorage cache:', e);
+      return false;
+    }
+  }
+}
+
+// Cloud Sync to MongoDB & Server Storage
 async function syncStmsToServer(stmsObj, clearTombstones = null) {
   try {
     if (!stmsObj) {
       const raw = localStorage.getItem('ktpttc_stms_data_v2');
       if (raw) stmsObj = JSON.parse(raw);
     }
-    if (!stmsObj) return;
+    if (!stmsObj) return false;
 
     const syncData = JSON.parse(JSON.stringify(stmsObj));
     if (clearTombstones && typeof clearTombstones === 'object') {
@@ -168,35 +200,35 @@ async function syncStmsToServer(stmsObj, clearTombstones = null) {
       } catch (e) { }
     }
 
-    if (Array.isArray(syncData.lessons)) {
-      syncData.lessons.forEach(l => {
-        if (l && l.fileData && l.fileData.length > 500000) {
-          l.fileData = null;
-          l.hasStoredFile = true;
-        }
-      });
-    }
-    if (Array.isArray(syncData.assignments)) {
-      syncData.assignments.forEach(a => {
-        if (a && a.fileData && a.fileData.length > 500000) {
-          a.fileData = null;
-          a.hasStoredFile = true;
-        }
-      });
-    }
+    ['lessons', 'assignments', 'books'].forEach(colKey => {
+      if (Array.isArray(syncData[colKey])) {
+        syncData[colKey].forEach(item => {
+          if (item && item.fileData && item.fileData.length > 500000) {
+            item.fileData = null;
+            item.hasStoredFile = true;
+          }
+        });
+      }
+    });
 
+    const bodyStr = JSON.stringify({ data: syncData });
     const endpoint = getStmsApiUrl('/api/stms/sync');
+    // Note: keepalive is hard-capped at 64KB by browsers; omit it so >64KB STMS payloads sync reliably
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      keepalive: true,
-      body: JSON.stringify({ data: syncData })
+      keepalive: bodyStr.length < 60000,
+      body: bodyStr
     });
     if (res && res.ok) {
       localStorage.removeItem(STMS_PENDING_CLEARS_KEY);
+      return true;
     }
+    console.warn('STMS server sync HTTP status:', res && res.status);
+    return false;
   } catch (err) {
-    console.warn('STMS background server sync deferred:', err);
+    console.warn('STMS server sync failed:', err);
+    return false;
   }
 }
 
@@ -266,12 +298,20 @@ async function fetchServerStmsDataForRegistration() {
       if (srv.clearedTraineesAt) stmsObj.clearedTraineesAt = srv.clearedTraineesAt;
       if (srv.clearedTrainersAt) stmsObj.clearedTrainersAt = srv.clearedTrainersAt;
 
-      localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
+      saveRegStmsToLocalStorage(stmsObj);
       if (localStorage.getItem('krusmart_teacher_custom_students') !== null && Array.isArray(stmsObj.trainees)) {
         localStorage.setItem('krusmart_teacher_custom_students', JSON.stringify(stmsObj.trainees));
       }
       populateDynamicClasses();
       populateDynamicSubjects();
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('id')) {
+        checkEditMode();
+      } else if (currentRegistrationRole === 'teacher') {
+        initTeacherIdSuggestion(true);
+      } else {
+        initStudentIdSuggestion();
+      }
     }
   } catch (e) { }
 }
@@ -521,7 +561,7 @@ function initStudentIdSuggestion() {
 }
 
 // Auto-suggest next Teacher ID & default Username / Email
-function initTeacherIdSuggestion() {
+function initTeacherIdSuggestion(refreshAutoFields = false) {
   const teachers = getSavedTeachers();
   let maxNum = 0;
   teachers.forEach(t => {
@@ -535,14 +575,14 @@ function initTeacherIdSuggestion() {
   const idInput = document.getElementById('regTeacherId');
   const uInput = document.getElementById('regTeacherUsername');
   const emailInput = document.getElementById('regTeacherEmail');
+  const autoId = `USR-TRN-${String(nextNumber).padStart(3, '0')}`;
 
-  if (idInput && !idInput.value) {
-    const autoId = `USR-TRN-${String(nextNumber).padStart(3, '0')}`;
+  if (idInput && (!idInput.value || (refreshAutoFields && idInput.dataset.manual !== 'true'))) {
     idInput.value = autoId;
-    if (uInput && !uInput.value) {
+    if (uInput && (!uInput.value || uInput.dataset.manual !== 'true')) {
       uInput.value = autoId.toLowerCase();
     }
-    if (emailInput && !emailInput.value) {
+    if (emailInput && (!emailInput.value || emailInput.dataset.manual !== 'true')) {
       emailInput.value = `${autoId.toLowerCase()}@ktpttc.edu.kh`;
     }
   }
@@ -551,6 +591,7 @@ function initTeacherIdSuggestion() {
   if (idInput && !idInput._hasSyncListenerTrn) {
     idInput._hasSyncListenerTrn = true;
     idInput.addEventListener('input', () => {
+      idInput.dataset.manual = 'true';
       const val = idInput.value.trim().toLowerCase();
       if (uInput && (!uInput.dataset.manual || uInput.dataset.manual === 'false')) {
         uInput.value = val;
@@ -1682,13 +1723,13 @@ window.copyBirthplaceToAddress = copyBirthplaceToAddress;
 // UNIFIED SAVE CONTROLLER
 // --------------------------------------------------------------------------
 
-function handleUnifiedSave() {
+async function handleUnifiedSave() {
   console.log('[UnifiedSave] Initiated for role:', currentRegistrationRole);
   try {
     if (currentRegistrationRole === 'teacher') {
-      handleSaveTeacher();
+      await handleSaveTeacher();
     } else {
-      handleSaveStudent();
+      await handleSaveStudent();
     }
   } catch (err) {
     console.error('[UnifiedSave] Execution error:', err);
@@ -1698,7 +1739,7 @@ function handleUnifiedSave() {
 window.handleUnifiedSave = handleUnifiedSave;
 
 // 1. SAVE STUDENT
-function handleSaveStudent() {
+async function handleSaveStudent() {
   const id = document.getElementById('regStuId')?.value?.trim();
   const classGrade = document.getElementById('regClass')?.value || '១២+២';
   const group = document.getElementById('regGroup')?.value || getOfficialClassOptions()[0];
@@ -1896,8 +1937,14 @@ function handleSaveStudent() {
       deletedUserIds: [userPayload.id, username, id, editId].filter(Boolean)
     };
     unmarkRegDeletedIds(stmsObj, stuClears);
-    localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-    syncStmsToServer(stmsObj, stuClears);
+    saveRegStmsToLocalStorage(stmsObj);
+    const submitBtn = document.getElementById('btnSubmitForm');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      await syncStmsToServer(stmsObj, stuClears);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
 
     // Sync active session if this student is currently logged in
     try {
@@ -1933,7 +1980,13 @@ function handleSaveStudent() {
 window.handleSaveStudent = handleSaveStudent;
 
 // 2. SAVE TEACHER
-function handleSaveTeacher() {
+async function handleSaveTeacher() {
+  if (pendingRegServerFetch) {
+    try {
+      await Promise.race([pendingRegServerFetch, new Promise(r => setTimeout(r, 2500))]);
+    } catch (e) {}
+  }
+
   const id = (document.getElementById('regTeacherId')?.value || '').trim();
   const subject = document.getElementById('regTeacherSubject')?.value || 'PED-101';
   const qualification = (document.getElementById('regTeacherQual')?.value || 'អនុបណ្ឌិតគរុកោសល្យ').trim();
@@ -1953,14 +2006,17 @@ function handleSaveTeacher() {
 
   if (!id || !nameKh) {
     showToast('សូមបំពេញអត្តលេខ និងឈ្មោះគ្រូឧទ្ទេស (ខ្មែរ) ឱ្យបានគ្រប់ជ្រុងជ្រោយ!', 'error');
-    return;
+    return false;
   }
 
   let rawStms = localStorage.getItem('ktpttc_stms_data_v2');
-  let stmsObj = rawStms ? JSON.parse(rawStms) : (window.KTPTTC_INITIAL_DATA || {});
+  let stmsObj = rawStms ? JSON.parse(rawStms) : JSON.parse(JSON.stringify(window.KTPTTC_INITIAL_DATA || {}));
   if (!Array.isArray(stmsObj.users)) stmsObj.users = [];
 
-  const subj = (window.KTPTTC_ALL_SUBJECTS || []).find(s => s.code === subject);
+  const subjectCatalog = (Array.isArray(stmsObj.subjects) && stmsObj.subjects.length > 0)
+    ? stmsObj.subjects
+    : (window.KTPTTC_ALL_SUBJECTS || window.KTPTTC_INITIAL_DATA?.subjects || []);
+  const subj = subjectCatalog.find(s => s && s.code === subject);
 
   // Collect checked assigned classes (គ្រូម្នាក់បង្រៀនច្រើនថ្នាក់)
   let assignedClasses = [];
@@ -2052,8 +2108,21 @@ function handleSaveTeacher() {
 
   const trnClears = { deletedUserIds: [id, editId, username].filter(Boolean) };
   unmarkRegDeletedIds(stmsObj, trnClears);
-  localStorage.setItem('ktpttc_stms_data_v2', JSON.stringify(stmsObj));
-  syncStmsToServer(stmsObj, trnClears);
+  saveRegStmsToLocalStorage(stmsObj);
+
+  const submitBtn = document.getElementById('btnSubmitForm');
+  const submitText = document.getElementById('btnSubmitText');
+  const prevLabel = submitText ? submitText.innerText : '';
+  if (submitBtn) submitBtn.disabled = true;
+  if (submitText) submitText.innerText = 'កំពុងរក្សាទុក...';
+
+  let syncedOk = false;
+  try {
+    syncedOk = await syncStmsToServer(stmsObj, trnClears);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+    if (submitText && prevLabel) submitText.innerText = prevLabel;
+  }
 
   // Sync active session if this teacher is currently logged in
   try {
@@ -2072,6 +2141,11 @@ function handleSaveTeacher() {
     }
   } catch (e) { }
 
+  if (!syncedOk) {
+    showToast(`⚠️ បានរក្សាទុកក្នុងម៉ាស៊ីន ប៉ុន្តែមិនទាន់ភ្ជាប់ Server បានទេ — សូមពិនិត្យអ៊ីនធឺណិតរួចចុចម្ដងទៀត!`, 'warning');
+    return false;
+  }
+
   if (isEdit) {
     showToast(`🎉 បានកែប្រែព័ត៌មានគ្រូឧទ្ទេស «${nameKh}» ដោយជោគជ័យ!`, 'success');
   } else {
@@ -2081,7 +2155,8 @@ function handleSaveTeacher() {
   sessionStorage.setItem('stms_target_view', 'trainers');
   setTimeout(() => {
     window.location.href = 'index.html';
-  }, 1200);
+  }, 500);
+  return true;
 }
 window.handleSaveTeacher = handleSaveTeacher;
 

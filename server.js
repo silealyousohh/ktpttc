@@ -1452,28 +1452,38 @@ async function writeStmsDb(data) {
         if (allowEmptyTrainees && Array.isArray(data.trainees) && data.trainees.length === 0) {
           mergedData.trainees = [];
           mergedData.clearedTraineesAt = Date.now();
-        } else if (Array.isArray(existing.trainees) && existing.trainees.length > 0) {
-          if (!Array.isArray(data.trainees) || data.trainees.length === 0) {
-            mergedData.trainees = existing.trainees;
-          } else {
-            const traineeMap = new Map();
-            existing.trainees.forEach(t => t && t.id && traineeMap.set(t.id, t));
-            data.trainees.forEach(t => t && t.id && traineeMap.set(t.id, { ...(traineeMap.get(t.id) || {}), ...t }));
-            mergedData.trainees = Array.from(traineeMap.values());
+        } else {
+          if (clearTombstones && Array.isArray(clearTombstones.deletedTraineeIds) && clearTombstones.deletedTraineeIds.length > 0 && mergedData.clearedTraineesAt) {
+            delete mergedData.clearedTraineesAt;
+          }
+          if (Array.isArray(existing.trainees) && existing.trainees.length > 0) {
+            if (!Array.isArray(data.trainees) || data.trainees.length === 0) {
+              mergedData.trainees = existing.trainees;
+            } else {
+              const traineeMap = new Map();
+              existing.trainees.forEach(t => t && t.id && traineeMap.set(t.id, t));
+              data.trainees.forEach(t => t && t.id && traineeMap.set(t.id, { ...(traineeMap.get(t.id) || {}), ...t }));
+              mergedData.trainees = Array.from(traineeMap.values());
+            }
           }
         }
 
         if (allowEmptyTrainers && Array.isArray(data.users)) {
           mergedData.users = data.users.filter(u => u && u.role !== 'trainer');
           mergedData.clearedTrainersAt = Date.now();
-        } else if (Array.isArray(existing.users) && existing.users.length > 0) {
-          if (!Array.isArray(data.users) || data.users.length === 0) {
-            mergedData.users = existing.users;
-          } else {
-            const userMap = new Map();
-            existing.users.forEach(u => u && (u.id || u.username) && userMap.set((u.id || u.username).toLowerCase(), u));
-            data.users.forEach(u => u && (u.id || u.username) && userMap.set((u.id || u.username).toLowerCase(), { ...(userMap.get((u.id || u.username).toLowerCase()) || {}), ...u }));
-            mergedData.users = Array.from(userMap.values());
+        } else {
+          if (clearTombstones && Array.isArray(clearTombstones.deletedUserIds) && clearTombstones.deletedUserIds.length > 0 && mergedData.clearedTrainersAt) {
+            delete mergedData.clearedTrainersAt;
+          }
+          if (Array.isArray(existing.users) && existing.users.length > 0) {
+            if (!Array.isArray(data.users) || data.users.length === 0) {
+              mergedData.users = existing.users;
+            } else {
+              const userMap = new Map();
+              existing.users.forEach(u => u && (u.id || u.username) && userMap.set((u.id || u.username).toLowerCase(), u));
+              data.users.forEach(u => u && (u.id || u.username) && userMap.set((u.id || u.username).toLowerCase(), { ...(userMap.get((u.id || u.username).toLowerCase()) || {}), ...u }));
+              mergedData.users = Array.from(userMap.values());
+            }
           }
         }
       }

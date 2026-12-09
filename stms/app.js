@@ -226,6 +226,9 @@ function unmarkDeletedStmsIds(tombstoneKey, ids) {
   if (tombstoneKey === 'deletedTraineeIds' && stmsData && stmsData.clearedTraineesAt) {
     delete stmsData.clearedTraineesAt;
   }
+  if (tombstoneKey === 'deletedUserIds' && stmsData && stmsData.clearedTrainersAt) {
+    delete stmsData.clearedTrainersAt;
+  }
 }
 
 function isTraineeUserRecord(u) {
@@ -911,69 +914,98 @@ function saveData(syncToServerBool = true) {
   }
 }
 
+let activeServerSyncPromise = null;
+let queuedServerSyncKeepalive = true;
+
 async function syncToServer(useKeepalive = false) {
   if (isSyncingToServer) {
     queuedServerSync = true;
-    return;
+    if (!useKeepalive) queuedServerSyncKeepalive = false;
+    if (activeServerSyncPromise) {
+      await activeServerSyncPromise;
+      if (activeServerSyncPromise) {
+        return await activeServerSyncPromise;
+      }
+      if (queuedServerSync) {
+        const nextKeepalive = queuedServerSyncKeepalive;
+        queuedServerSync = false;
+        queuedServerSyncKeepalive = true;
+        return await syncToServer(nextKeepalive);
+      }
+    }
+    return false;
   }
   isSyncingToServer = true;
-  let clearsToSend = {};
-  try {
-    const syncData = JSON.parse(JSON.stringify(stmsData));
-    clearsToSend = readPendingClearMap();
-    if (Object.keys(clearsToSend).length > 0) {
-      syncData.clearTombstones = clearsToSend;
-    }
-    const pendingInfo = collectPendingDeleteIdsMap();
-    if (Array.isArray(syncData.trainees) && syncData.trainees.length === 0 && (syncData.clearedTraineesAt || pendingInfo.pendingClearAllTrainees)) {
-      syncData.allowEmptyTrainees = true;
-    }
-    if (Array.isArray(syncData.users) && !syncData.users.some(u => u && u.role === 'trainer') && (syncData.clearedTrainersAt || pendingInfo.pendingClearAllTrainers)) {
-      syncData.allowEmptyTrainers = true;
-    }
+  let syncedOk = false;
+  const runPromise = (async () => {
+    let clearsToSend = {};
+    try {
+      const syncData = JSON.parse(JSON.stringify(stmsData));
+      clearsToSend = readPendingClearMap();
+      if (Object.keys(clearsToSend).length > 0) {
+        syncData.clearTombstones = clearsToSend;
+      }
+      const pendingInfo = collectPendingDeleteIdsMap();
+      if (Array.isArray(syncData.trainees) && syncData.trainees.length === 0 && (syncData.clearedTraineesAt || pendingInfo.pendingClearAllTrainees)) {
+        syncData.allowEmptyTrainees = true;
+      }
+      if (Array.isArray(syncData.users) && !syncData.users.some(u => u && u.role === 'trainer') && (syncData.clearedTrainersAt || pendingInfo.pendingClearAllTrainers)) {
+        syncData.allowEmptyTrainers = true;
+      }
 
-    if (Array.isArray(syncData.lessons)) {
-      syncData.lessons.forEach(l => {
-        if (l && l.fileData && l.fileData.length > 500000) {
-          l.fileData = null;
-          l.hasStoredFile = true;
+      if (Array.isArray(syncData.lessons)) {
+        syncData.lessons.forEach(l => {
+          if (l && l.fileData && l.fileData.length > 500000) {
+            l.fileData = null;
+            l.hasStoredFile = true;
+          }
+        });
+      }
+      if (Array.isArray(syncData.assignments)) {
+        syncData.assignments.forEach(a => {
+          if (a && a.fileData && a.fileData.length > 500000) {
+            a.fileData = null;
+            a.hasStoredFile = true;
+          }
+        });
+      }
+      const bodyStr = JSON.stringify({ data: syncData });
+      const endpoint = getStmsApiUrl('/api/stms/sync');
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: Boolean(useKeepalive) && bodyStr.length < 60000,
+        body: bodyStr
+      });
+      if (res && res.ok) {
+        syncedOk = true;
+        if (Object.keys(clearsToSend).length > 0) {
+          const latestClear = readPendingClearMap();
+          Object.keys(clearsToSend).forEach(k => {
+            if (!Array.isArray(latestClear[k])) return;
+            const sentSet = new Set(clearsToSend[k].map(normalizeStmsKey));
+            latestClear[k] = latestClear[k].filter(item => !sentSet.has(normalizeStmsKey(item)));
+          });
+          writePendingClearMap(latestClear);
         }
-      });
+      }
+    } catch (e) {
+      // Graceful offline
+    } finally {
+      isSyncingToServer = false;
+      activeServerSyncPromise = null;
     }
-    if (Array.isArray(syncData.assignments)) {
-      syncData.assignments.forEach(a => {
-        if (a && a.fileData && a.fileData.length > 500000) {
-          a.fileData = null;
-          a.hasStoredFile = true;
-        }
-      });
-    }
-    const bodyStr = JSON.stringify({ data: syncData });
-    const endpoint = getStmsApiUrl('/api/stms/sync');
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      keepalive: Boolean(useKeepalive) && bodyStr.length < 60000,
-      body: bodyStr
-    });
-    if (res && res.ok && Object.keys(clearsToSend).length > 0) {
-      const latestClear = readPendingClearMap();
-      Object.keys(clearsToSend).forEach(k => {
-        if (!Array.isArray(latestClear[k])) return;
-        const sentSet = new Set(clearsToSend[k].map(normalizeStmsKey));
-        latestClear[k] = latestClear[k].filter(item => !sentSet.has(normalizeStmsKey(item)));
-      });
-      writePendingClearMap(latestClear);
-    }
-  } catch (e) {
-    // Graceful offline
-  } finally {
-    isSyncingToServer = false;
-    if (queuedServerSync) {
-      queuedServerSync = false;
-      syncToServer(useKeepalive);
-    }
+    return syncedOk;
+  })();
+  activeServerSyncPromise = runPromise;
+  const firstResult = await runPromise;
+  if (queuedServerSync) {
+    const nextKeepalive = queuedServerSyncKeepalive;
+    queuedServerSync = false;
+    queuedServerSyncKeepalive = true;
+    return await syncToServer(nextKeepalive);
   }
+  return firstResult;
 }
 
 // Toast Notification
@@ -19504,7 +19536,7 @@ function reassignTeacherSubject(userId, newSubjectCode) {
   if (currentView === 'trainers') {
     renderTrainersView(document.getElementById('mainContentArea'));
   } else if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea'));
   }
 }
 
@@ -19523,7 +19555,7 @@ function deleteAdminTeacher(userId) {
   if (currentView === 'trainers') {
     renderTrainersView(document.getElementById('mainContentArea'));
   } else if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea'));
   } else {
     navigateView('trainers');
   }
@@ -19547,7 +19579,9 @@ window.getNextTeacherId = getNextTeacherId;
 function openAdminAddTeacherModal() {
   closeStmsModal();
   const nextId = getNextTeacherId();
-  const subjects = stmsData.subjects || [];
+  const subjects = (Array.isArray(stmsData.subjects) && stmsData.subjects.length > 0)
+    ? stmsData.subjects
+    : (typeof KTPTTC_ALL_SUBJECTS !== 'undefined' ? KTPTTC_ALL_SUBJECTS : []);
   const classes = getAllSystemClasses();
 
   const modalHtml = `
@@ -19561,7 +19595,7 @@ function openAdminAddTeacherModal() {
           <button class="modal-close-icon" onclick="closeStmsModal()" style="color:#fff;">&times;</button>
         </div>
         <div class="modal-body-scroll" style="padding:22px; max-height:78vh; overflow-y:auto;">
-          <form onsubmit="saveAdminTeacher(event)">
+          <form novalidate onsubmit="saveAdminTeacher(event)">
             
             <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:18px; font-size:0.82rem; color:#1e40af; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
               <div><i class="fas fa-info-circle"></i> បំពេញព័ត៌មានគ្រូឧទ្ទេសថ្មីខាងក្រោម ឬចុចបើកទម្រង់ពេញលេញ។</div>
@@ -19574,7 +19608,7 @@ function openAdminAddTeacherModal() {
             <div class="form-grid-2">
               <div>
                 <label class="form-label">អត្តលេខគ្រូឧទ្ទេស (Teacher ID)*</label>
-                <input type="text" id="trnId" class="form-input" value="${nextId}" required oninput="const u=document.getElementById('trnUsername'); if(u) u.value = this.value.trim().toLowerCase();">
+                <input type="text" id="trnId" class="form-input" value="${nextId}" required oninput="const u=document.getElementById('trnUsername'); if(u && !u.dataset.manual) u.value = this.value.trim().toLowerCase();">
               </div>
               <div>
                 <label class="form-label">គោត្តនាម និងនាម (ខ្មែរ)*</label>
@@ -19597,12 +19631,24 @@ function openAdminAddTeacherModal() {
               </div>
             </div>
 
+            <!-- Row 2b: DOB & POB -->
+            <div class="form-grid-2">
+              <div>
+                <label class="form-label">ថ្ងៃខែឆ្នាំកំណើត (Date of Birth)</label>
+                <input type="date" id="trnDob" class="form-input">
+              </div>
+              <div>
+                <label class="form-label">ទីកន្លែងកំណើត (Place of Birth)</label>
+                <input type="text" id="trnPob" class="form-input" placeholder="ឧ. ខេត្តក្រចេះ">
+              </div>
+            </div>
+
             <!-- Row 3: Subject & Qualification -->
             <div class="form-grid-2">
               <div>
-                <label class="form-label">មុខវិជ្ជាទទួលបន្ទុក*</label>
-                <select id="trnSubject" class="form-input" required>
-                  ${subjects.map(s => `<option value="${s.code}">${s.code} - ${s.nameKh}</option>`).join('')}
+                <label class="form-label">មុខវិជ្ជាទទួលបន្ទុក</label>
+                <select id="trnSubject" class="form-input">
+                  ${subjects.length > 0 ? subjects.map(s => `<option value="${s.code}">${s.code} - ${s.nameKh}</option>`).join('') : '<option value="">-- មិនទាន់មានមុខវិជ្ជា --</option>'}
                 </select>
               </div>
               <div>
@@ -19630,8 +19676,8 @@ function openAdminAddTeacherModal() {
             <!-- Row 5: Phone & Email -->
             <div class="form-grid-2">
               <div>
-                <label class="form-label">លេខទូរស័ព្ទ (Phone)*</label>
-                <input type="tel" id="trnPhone" class="form-input" placeholder="ឧ. 012 345 678" required>
+                <label class="form-label">លេខទូរស័ព្ទ (Phone)</label>
+                <input type="tel" id="trnPhone" class="form-input" placeholder="ឧ. 012 345 678">
               </div>
               <div>
                 <label class="form-label">អ៊ីមែល (Email)</label>
@@ -19643,7 +19689,7 @@ function openAdminAddTeacherModal() {
             <div class="form-grid-2">
               <div>
                 <label class="form-label">ឈ្មោះគណនី Login (Username)*</label>
-                <input type="text" id="trnUsername" class="form-input" value="${nextId.toLowerCase()}" required autocomplete="off">
+                <input type="text" id="trnUsername" class="form-input" value="${nextId.toLowerCase()}" required autocomplete="off" oninput="this.dataset.manual='true';">
               </div>
               <div>
                 <label class="form-label">ពាក្យសម្ងាត់ (Password)*</label>
@@ -19653,7 +19699,7 @@ function openAdminAddTeacherModal() {
 
             <div class="modal-footer-bar" style="padding:18px 0 0 0; background:none; border-top:1px solid #e2e8f0; margin-top:14px; display:flex; justify-content:flex-end; gap:10px;">
               <button type="button" class="btn btn-outline" onclick="closeStmsModal()">បោះបង់</button>
-              <button type="submit" class="btn btn-primary" style="padding:0 22px;">
+              <button type="submit" id="btnSaveAdminTeacher" class="btn btn-primary" style="padding:0 22px;">
                 <i class="fas fa-save"></i> រក្សាទុកគ្រូឧទ្ទេសថ្មី
               </button>
             </div>
@@ -19675,7 +19721,7 @@ function openAdminEditTeacherModal(id) {
 window.openAdminEditTeacherModal = openAdminEditTeacherModal;
 
 // Update Existing Teacher
-function updateAdminTeacher(id, e) {
+async function updateAdminTeacher(id, e) {
   e.preventDefault();
   const tr = (stmsData.users || []).find(u => u.id === id);
   if (!tr) return;
@@ -19692,7 +19738,10 @@ function updateAdminTeacher(id, e) {
   const username = document.getElementById('editTrnUsername').value.trim();
   const password = document.getElementById('editTrnPassword').value.trim();
 
-  const subj = (stmsData.subjects || []).find(s => s.code === subject);
+  const subjectPool = (Array.isArray(stmsData.subjects) && stmsData.subjects.length > 0)
+    ? stmsData.subjects
+    : (typeof KTPTTC_ALL_SUBJECTS !== 'undefined' ? KTPTTC_ALL_SUBJECTS : []);
+  const subj = subjectPool.find(s => s.code === subject);
 
   tr.gender = gender;
   tr.nameKh = nameKh;
@@ -19708,47 +19757,81 @@ function updateAdminTeacher(id, e) {
   tr.password = password;
   if (!tr.avatar) tr.avatar = gender === 'ស្រី' ? '👩‍🏫' : '👨‍🏫';
 
-  saveData();
+  if (serverSyncTimeout) {
+    clearTimeout(serverSyncTimeout);
+    serverSyncTimeout = null;
+  }
+  saveData(false);
+  const syncedOk = await syncToServer(false);
   closeStmsModal();
-  showToast(`✅ បានកែប្រែព័ត៌មានលោកគ្រូ/អ្នកគ្រូ «${nameKh}» ដោយជោគជ័យ!`, 'success');
+  if (syncedOk) {
+    showToast(`✅ បានកែប្រែព័ត៌មានលោកគ្រូ/អ្នកគ្រូ «${nameKh}» ដោយជោគជ័យ!`, 'success');
+  } else {
+    showToast(`⚠️ បានរក្សាទុកការកែប្រែ «${nameKh}» ក្នុងម៉ាស៊ីន ប៉ុន្តែមិនអាចភ្ជាប់ Server បានទេ!`, 'warning');
+  }
   if (currentView === 'trainers') {
     renderTrainersView(document.getElementById('mainContentArea'));
   } else if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea'));
   } else {
     navigateView('trainers');
   }
 }
 
 // Save New Teacher
-function saveAdminTeacher(e) {
+async function saveAdminTeacher(e) {
   e.preventDefault();
-  const id = document.getElementById('trnId').value.trim();
-  const nameKh = document.getElementById('trnNameKh').value.trim();
-  const nameEn = document.getElementById('trnNameEn').value.trim();
-  const gender = document.getElementById('trnGender').value;
-  const dob = document.getElementById('trnDob')?.value || '1985-05-15';
-  const pob = (document.getElementById('trnPob')?.value || 'ខេត្តក្រចេះ').trim();
-  const qualification = (document.getElementById('trnQual')?.value || 'បរិញ្ញាបត្រ').trim();
-  const phone = document.getElementById('trnPhone').value.trim();
-  const email = document.getElementById('trnEmail').value.trim();
-  const subject = document.getElementById('trnSubject').value;
-  const username = document.getElementById('trnUsername').value.trim().toLowerCase();
-  const password = document.getElementById('trnPassword').value.trim();
+  const idEl = document.getElementById('trnId');
+  const nameKhEl = document.getElementById('trnNameKh');
+  const usernameEl = document.getElementById('trnUsername');
+  const passwordEl = document.getElementById('trnPassword');
 
-  if (!id || !nameKh || !username || !password) {
-    showToast('សូមបំពេញព័ត៌មានចាំបាច់ឱ្យបានពេញលេញ!', 'error');
+  const id = (idEl?.value || '').trim();
+  const nameKh = (nameKhEl?.value || '').trim();
+  const nameEn = (document.getElementById('trnNameEn')?.value || '').trim();
+  const gender = document.getElementById('trnGender')?.value || 'ប្រុស';
+  const dob = document.getElementById('trnDob')?.value || '1985-05-15';
+  const pob = (document.getElementById('trnPob')?.value || 'ខេត្តក្រចេះ').trim() || 'ខេត្តក្រចេះ';
+  const qualification = (document.getElementById('trnQual')?.value || 'បរិញ្ញាបត្រ').trim() || 'បរិញ្ញាបត្រ';
+  const phone = (document.getElementById('trnPhone')?.value || '').trim();
+  const email = (document.getElementById('trnEmail')?.value || '').trim();
+  const subject = document.getElementById('trnSubject')?.value || '';
+  const username = (usernameEl?.value || '').trim().toLowerCase();
+  const password = (passwordEl?.value || '').trim();
+
+  if (!id) {
+    showToast('សូមបញ្ចូលអត្តលេខគ្រូឧទ្ទេស!', 'error');
+    if (idEl) idEl.focus();
+    return;
+  }
+  if (!nameKh) {
+    showToast('សូមបញ្ចូលគោត្តនាម និងនាម (ខ្មែរ) របស់គ្រូឧទ្ទេស!', 'error');
+    if (nameKhEl) nameKhEl.focus();
+    return;
+  }
+  if (!username) {
+    showToast('សូមបញ្ចូលឈ្មោះគណនី Login (Username)!', 'error');
+    if (usernameEl) usernameEl.focus();
+    return;
+  }
+  if (!password) {
+    showToast('សូមបញ្ចូលពាក្យសម្ងាត់ (Password)!', 'error');
+    if (passwordEl) passwordEl.focus();
     return;
   }
 
   // Check unique username
-  const dupUser = (stmsData.users || []).find(u => u.username && u.username.toLowerCase() === username && u.id !== id);
+  const dupUser = (stmsData.users || []).find(u => u && u.username && u.username.toLowerCase() === username && u.id !== id);
   if (dupUser) {
     showToast(`ឈ្មោះគណនី «${username}» មានរួចហើយ! សូមប្តូរ Username ផ្សេង។`, 'error');
+    if (usernameEl) usernameEl.focus();
     return;
   }
 
-  const subj = (stmsData.subjects || []).find(s => s.code === subject);
+  const subjectPool = (Array.isArray(stmsData.subjects) && stmsData.subjects.length > 0)
+    ? stmsData.subjects
+    : (typeof KTPTTC_ALL_SUBJECTS !== 'undefined' ? KTPTTC_ALL_SUBJECTS : []);
+  const subj = subjectPool.find(s => s.code === subject);
 
   // Collect checked assigned classes
   const assignedClasses = [];
@@ -19766,6 +19849,7 @@ function saveAdminTeacher(e) {
     dob,
     pob,
     qualification,
+    specialty: (subj && subj.nameKh) ? subj.nameKh : qualification,
     username,
     password,
     role: "trainer",
@@ -19781,7 +19865,7 @@ function saveAdminTeacher(e) {
   };
 
   if (!Array.isArray(stmsData.users)) stmsData.users = [];
-  const existingIdx = stmsData.users.findIndex(u => u.id === id || (u.username && u.username.toLowerCase() === username));
+  const existingIdx = stmsData.users.findIndex(u => u && (u.id === id || (u.username && u.username.toLowerCase() === username)));
   if (existingIdx !== -1) {
     stmsData.users[existingIdx] = { ...stmsData.users[existingIdx], ...newTeacher };
   } else {
@@ -19789,14 +19873,39 @@ function saveAdminTeacher(e) {
   }
   unmarkDeletedStmsIds('deletedUserIds', [id, username].filter(Boolean));
 
-  saveData();
+  const submitBtn = document.getElementById('btnSaveAdminTeacher');
+  const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> កំពុងរក្សាទុក...';
+  }
+
+  let syncedOk = false;
+  try {
+    if (serverSyncTimeout) {
+      clearTimeout(serverSyncTimeout);
+      serverSyncTimeout = null;
+    }
+    saveData(false);
+    syncedOk = await syncToServer(false);
+  } finally {
+    if (submitBtn && document.body.contains(submitBtn)) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = origBtnHtml;
+    }
+  }
+
   closeStmsModal();
-  showToast(`🎉 បានចុះឈ្មោះគ្រូឧទ្ទេស «${nameKh}» (${id}) ដោយជោគជ័យ!`, 'success');
+  if (syncedOk) {
+    showToast(`🎉 បានចុះឈ្មោះគ្រូឧទ្ទេស «${nameKh}» (${id}) ដោយជោគជ័យ!`, 'success');
+  } else {
+    showToast(`⚠️ បានរក្សាទុកគ្រូឧទ្ទេស «${nameKh}» ក្នុងម៉ាស៊ីន ប៉ុន្តែមិនអាចផ្ញើទៅ Server បានទេ!`, 'warning');
+  }
 
   if (currentView === 'trainers') {
     renderTrainersView(document.getElementById('mainContentArea'));
   } else if (currentView === 'admin-portal') {
-    renderAdminPortalView(document.getElementById('stmsContentViewport'));
+    renderAdminPortalView(document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea'));
   } else if (currentView === 'rbac') {
     renderRBACView(document.getElementById('mainContentArea'));
   } else {
