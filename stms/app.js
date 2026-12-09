@@ -3556,6 +3556,9 @@ function viewTraineeCard(id = null) {
                 <i class="fas fa-layer-group"></i> បោះពុម្ព 10 ប័ណ្ណ/A4 (${escapeHtml(t.className || 'ទាំងអស់')})
               </button>
             `}
+            <button class="btn btn-danger" style="font-size:0.82rem; height:34px;" onclick="downloadTraineeIdCardPdf('${escapeHtml(t.id)}', this)">
+              <i class="fas fa-file-pdf"></i> ទាញយក PDF
+            </button>
             <button class="btn btn-primary" style="font-size:0.82rem; height:34px;" onclick="printSingleIdCardElement('printableCard')">
               <i class="fas fa-print"></i> បោះពុម្ពប័ណ្ណនេះ
             </button>
@@ -3639,6 +3642,8 @@ function updateBatchIdCardStatsUI() {
   const pagesEl = document.getElementById('batchCardPageCount');
   const printBtn = document.getElementById('batchCardPrintBtn');
   const printBtnFooter = document.getElementById('batchCardPrintBtnFooter');
+  const pdfBtn = document.getElementById('batchCardPdfBtn');
+  const pdfBtnFooter = document.getElementById('batchCardPdfBtnFooter');
 
   if (selectedEl) {
     selectedEl.textContent = `${selected.length} / ${filtered.length} ប័ណ្ណ`;
@@ -3652,6 +3657,13 @@ function updateBatchIdCardStatsUI() {
     btn.disabled = selected.length === 0;
     const labelSpan = btn.querySelector('.batch-print-btn-text');
     if (labelSpan) labelSpan.textContent = btnText;
+  });
+  const pdfText = `ទាញយក PDF (${selected.length} ប័ណ្ណ • ${pagesCount} A4)`;
+  [pdfBtn, pdfBtnFooter].forEach(btn => {
+    if (!btn) return;
+    btn.disabled = selected.length === 0;
+    const labelSpan = btn.querySelector('.batch-pdf-btn-text');
+    if (labelSpan) labelSpan.textContent = pdfText;
   });
 }
 
@@ -3858,6 +3870,9 @@ function openBatchIdCardsModal(className = '', preserveSelection = false) {
                 <span id="batchCardSelectedCount">${selected.length} / ${filtered.length} ប័ណ្ណ</span> •
                 <span id="batchCardPageCount">${selectedPagesCount} ទំព័រ A4</span> (Portrait 5 × 2)
               </span>
+              <button class="btn btn-danger" id="batchCardPdfBtn" onclick="downloadBatchTraineeIdCardsPdf(this)" ${selected.length === 0 ? 'disabled' : ''}>
+                <i class="fas fa-file-pdf"></i> <span class="batch-pdf-btn-text">ទាញយក PDF (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
+              </button>
               <button class="btn btn-primary" id="batchCardPrintBtn" onclick="printBatchIdCardsA4()" ${selected.length === 0 ? 'disabled' : ''}>
                 <i class="fas fa-print"></i> <span class="batch-print-btn-text">បោះពុម្ព 10 ប័ណ្ណ/A4 (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
               </button>
@@ -3903,8 +3918,11 @@ function openBatchIdCardsModal(className = '', preserveSelection = false) {
           <span style="font-size:0.78rem; color:#64748b;">
             <i class="fas fa-info-circle" style="color:#0284c7;"></i> គន្លឹះ៖ ពេលបោះពុម្ព សូមជ្រើសរើសក្រដាស <strong>A4 ផ្ដេក (Landscape)</strong> និងបើក <strong>Background graphics</strong> ដើម្បីបានកាតបញ្ឈរ ១០ ប័ណ្ណ/ទំព័រ ច្បាស់ស្អាត។
           </span>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-outline" onclick="closeStmsModal()">បិទ</button>
+            <button class="btn btn-danger" id="batchCardPdfBtnFooter" onclick="downloadBatchTraineeIdCardsPdf(this)" ${selected.length === 0 ? 'disabled' : ''}>
+              <i class="fas fa-file-pdf"></i> <span class="batch-pdf-btn-text">ទាញយក PDF (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
+            </button>
             <button class="btn btn-primary" id="batchCardPrintBtnFooter" onclick="printBatchIdCardsA4()" ${selected.length === 0 ? 'disabled' : ''}>
               <i class="fas fa-print"></i> <span class="batch-print-btn-text">បោះពុម្ព 10 ប័ណ្ណ/A4 (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
             </button>
@@ -4144,6 +4162,9 @@ function viewStaffCard(id = null) {
                 <i class="fas fa-layer-group"></i> បោះពុម្ព 10 ប័ណ្ណ/A4
               </button>
             ` : ''}
+            <button class="btn btn-danger" style="font-size:0.82rem; height:34px;" onclick="downloadStaffIdCardPdf('${escapeHtml(s.id)}', this)">
+              <i class="fas fa-file-pdf"></i> ទាញយក PDF
+            </button>
             <button class="btn btn-primary" style="font-size:0.82rem; height:34px;" onclick="printSingleIdCardElement('printableCard')">
               <i class="fas fa-print"></i> បោះពុម្ពប័ណ្ណនេះ
             </button>
@@ -4179,6 +4200,8 @@ function updateBatchStaffCardStatsUI() {
   const pagesEl = document.getElementById('batchStaffCardPageCount');
   const printBtn = document.getElementById('batchStaffCardPrintBtn');
   const printBtnFooter = document.getElementById('batchStaffCardPrintBtnFooter');
+  const pdfBtn = document.getElementById('batchStaffCardPdfBtn');
+  const pdfBtnFooter = document.getElementById('batchStaffCardPdfBtnFooter');
 
   if (selectedEl) selectedEl.textContent = `${selected.length} / ${filtered.length} ប័ណ្ណ`;
   if (pagesEl) pagesEl.textContent = `${pagesCount} ទំព័រ A4`;
@@ -4188,6 +4211,13 @@ function updateBatchStaffCardStatsUI() {
     btn.disabled = selected.length === 0;
     const labelSpan = btn.querySelector('.batch-print-btn-text');
     if (labelSpan) labelSpan.textContent = btnText;
+  });
+  const pdfText = `ទាញយក PDF (${selected.length} ប័ណ្ណ • ${pagesCount} A4)`;
+  [pdfBtn, pdfBtnFooter].forEach(btn => {
+    if (!btn) return;
+    btn.disabled = selected.length === 0;
+    const labelSpan = btn.querySelector('.batch-pdf-btn-text');
+    if (labelSpan) labelSpan.textContent = pdfText;
   });
 }
 
@@ -4280,6 +4310,9 @@ function openBatchStaffIdCardsModal(subjectCode = '', preserveSelection = false)
                 <span id="batchStaffCardSelectedCount">${selected.length} / ${filtered.length} ប័ណ្ណ</span> •
                 <span id="batchStaffCardPageCount">${selectedPagesCount} ទំព័រ A4</span> (Portrait 5 × 2)
               </span>
+              <button class="btn btn-danger" id="batchStaffCardPdfBtn" onclick="downloadBatchStaffIdCardsPdf(this)" ${selected.length === 0 ? 'disabled' : ''}>
+                <i class="fas fa-file-pdf"></i> <span class="batch-pdf-btn-text">ទាញយក PDF (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
+              </button>
               <button class="btn btn-primary" id="batchStaffCardPrintBtn" onclick="printBatchStaffIdCardsA4()" ${selected.length === 0 ? 'disabled' : ''}>
                 <i class="fas fa-print"></i> <span class="batch-print-btn-text">បោះពុម្ព 10 ប័ណ្ណ/A4 (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
               </button>
@@ -4323,8 +4356,11 @@ function openBatchStaffIdCardsModal(subjectCode = '', preserveSelection = false)
           <span style="font-size:0.78rem; color:#64748b;">
             <i class="fas fa-info-circle" style="color:#0284c7;"></i> គន្លឹះ៖ ពេលបោះពុម្ព សូមជ្រើសរើសក្រដាស <strong>A4 ផ្ដេក (Landscape)</strong>។
           </span>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-outline" onclick="closeStmsModal()">បិទ</button>
+            <button class="btn btn-danger" id="batchStaffCardPdfBtnFooter" onclick="downloadBatchStaffIdCardsPdf(this)" ${selected.length === 0 ? 'disabled' : ''}>
+              <i class="fas fa-file-pdf"></i> <span class="batch-pdf-btn-text">ទាញយក PDF (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
+            </button>
             <button class="btn btn-primary" id="batchStaffCardPrintBtnFooter" onclick="printBatchStaffIdCardsA4()" ${selected.length === 0 ? 'disabled' : ''}>
               <i class="fas fa-print"></i> <span class="batch-print-btn-text">បោះពុម្ព 10 ប័ណ្ណ/A4 (${selected.length} ប័ណ្ណ • ${selectedPagesCount} A4)</span>
             </button>
@@ -4337,6 +4373,620 @@ function openBatchStaffIdCardsModal(subjectCode = '', preserveSelection = false)
   showModal(modalHtml);
 }
 window.openBatchStaffIdCardsModal = openBatchStaffIdCardsModal;
+
+// ==========================================================================
+// DIRECT PDF DOWNLOAD FOR ID CARDS (328-DPI CANVAS CARD + VECTOR A4 LAYOUT)
+// ==========================================================================
+const PDF_PT_PER_MM = 72 / 25.4;
+const ID_CARD_CANVAS_W = 662;
+const ID_CARD_CANVAS_H = 1024;
+const ID_CARD_SCALE_TO_PX = ID_CARD_CANVAS_W / 280;
+
+function getStmsBaseUrlForAssets() {
+  if (typeof document !== 'undefined') {
+    const scripts = document.querySelectorAll('script[src]');
+    for (const sc of scripts) {
+      const src = sc.getAttribute('src') || '';
+      if (/(?:^|\/)app\.js(?:$|\?)/.test(src)) {
+        try {
+          const abs = new URL(src, window.location.href);
+          return abs.href.slice(0, abs.href.lastIndexOf('/') + 1);
+        } catch (e) {}
+      }
+    }
+  }
+  return (typeof window !== 'undefined' && window.location) ? window.location.href : '';
+}
+
+function buildAssetUrlCandidates(rawSrc) {
+  const src = String(rawSrc || '').trim();
+  if (!src) return [];
+  if (src.startsWith('data:') || src.startsWith('blob:')) return [src];
+  const candidates = [];
+  const baseHref = getStmsBaseUrlForAssets();
+  const pushUnique = (u) => { if (u && !candidates.includes(u)) candidates.push(u); };
+  try {
+    if (typeof window !== 'undefined' && window.location) {
+      const parsed = new URL(src, baseHref || window.location.href);
+      const curHost = (window.location.hostname || '').toLowerCase();
+      const targetHost = (parsed.hostname || '').toLowerCase();
+      if (targetHost !== curHost && (targetHost.includes('ktpttc.net') || targetHost.includes('ktpttc.com')) && (parsed.pathname.startsWith('/uploads/') || parsed.pathname.startsWith('/stms/'))) {
+        pushUnique(parsed.pathname + parsed.search);
+      }
+      pushUnique(parsed.href);
+      if (src.startsWith('assets/')) {
+        pushUnique(`${window.location.origin}/stms/${src}`);
+        pushUnique(`${window.location.origin}/${src}`);
+      }
+      return candidates;
+    }
+  } catch (e) {}
+  pushUnique(src);
+  return candidates;
+}
+
+function loadSingleCanvasImageUrl(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(null), 8000);
+    img.onload = () => { clearTimeout(timer); finish(img); };
+    img.onerror = () => { clearTimeout(timer); finish(null); };
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+      try {
+        if (typeof window !== 'undefined' && window.location) {
+          const parsed = new URL(src, window.location.href);
+          if (parsed.origin !== window.location.origin) {
+            img.crossOrigin = 'anonymous';
+          }
+        }
+      } catch (e) {}
+    }
+    img.src = src;
+  });
+}
+
+function loadImageForIdCardCanvas(rawSrc, cacheMap) {
+  const candidates = buildAssetUrlCandidates(rawSrc);
+  if (candidates.length === 0) return Promise.resolve(null);
+  const cacheKey = candidates[0];
+  if (cacheMap && cacheMap.has(cacheKey)) return cacheMap.get(cacheKey);
+
+  const task = (async () => {
+    for (const candidate of candidates) {
+      const img = await loadSingleCanvasImageUrl(candidate);
+      if (img) return img;
+    }
+    return null;
+  })();
+
+  if (cacheMap) cacheMap.set(cacheKey, task);
+  return task;
+}
+
+function traceRoundedRectPath(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+function drawCoverImageInClip(ctx, img, dx, dy, dw, dh, alignTop = true) {
+  const iw = img.naturalWidth || img.width || dw;
+  const ih = img.naturalHeight || img.height || dh;
+  if (!iw || !ih) return;
+  const scale = Math.max(dw / iw, dh / ih);
+  const sw = dw / scale;
+  const sh = dh / scale;
+  const sx = (iw - sw) / 2;
+  const sy = alignTop ? 0 : (ih - sh) / 2;
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+function drawFittedTextLine(ctx, text, x, y, maxW, { fontWeight = '700', fontSize = 24, minFontSize = 14, fontFamily = '"Kantumruy Pro", "Inter", sans-serif', color = '#ffffff' }) {
+  const value = String(text || '-');
+  let size = fontSize;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  while (size > minFontSize) {
+    ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(value).width <= maxW) break;
+    size -= 0.8;
+  }
+  ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
+  ctx.beginPath();
+  ctx.rect(x, y - 6, maxW + 4, size * 1.9);
+  ctx.clip();
+  ctx.fillText(value, x, y);
+  ctx.restore();
+}
+
+function drawQrCodeOnCardCanvas(ctx, url, x, y, size, { borderColor = null, borderRadius = 0, padding = 0 } = {}) {
+  ctx.save();
+  if (borderRadius > 0) {
+    traceRoundedRectPath(ctx, x, y, size, size, borderRadius);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    if (borderColor) {
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  } else {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, y, size, size);
+  }
+
+  const qr = createTraineeQrModel(url);
+  if (qr) {
+    const count = qr.getModuleCount();
+    const quiet = 2;
+    const inner = size - padding * 2;
+    const cell = inner / (count + quiet * 2);
+    const startX = x + padding + quiet * cell;
+    const startY = y + padding + quiet * cell;
+    ctx.fillStyle = '#0f172a';
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) {
+          const rx = Math.floor(startX + c * cell);
+          const ry = Math.floor(startY + r * cell);
+          const rw = Math.ceil(startX + (c + 1) * cell) - rx;
+          const rh = Math.ceil(startY + (r + 1) * cell) - ry;
+          ctx.fillRect(rx, ry, rw, rh);
+        }
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function getIdCardPdfRenderSpec(kind, record) {
+  const s = record || {};
+  const W = ID_CARD_CANVAS_W;
+  const H = ID_CARD_CANVAS_H;
+  const sc = ID_CARD_SCALE_TO_PX;
+
+  if (kind === 'staff') {
+    const nameKhText = String(s.nameKh || s.nameEn || '-').trim();
+    const genderText = String(s.gender || (nameKhText.includes('ស្រី') ? 'ស្រី' : 'ប្រុស')).trim();
+    const nameEnText = String(s.nameEn || '').trim().toUpperCase() || '-';
+    const dobText = formatStaffDobKhmer(s.dob);
+    const specialtyText = resolveStaffSpecialtyDisplay(s);
+    const staffKey = s.id || s.username || nameKhText || 'STAFF';
+
+    return {
+      templateSrc: 'assets/staff-id-card-template.jpg?v=2',
+      photoUrl: (typeof getUserPhoto === 'function' ? getUserPhoto(s) : '') || s.photo || '',
+      fallbackEmoji: genderText === 'ស្រី' ? '👩‍🏫' : '👨‍🏫',
+      photoBox: { shape: 'circle', x: 0.2606 * W, y: 0.2949 * H, w: 0.4758 * W, h: 0.3076 * H },
+      fields: [
+        { text: nameKhText, x: 0.356 * W, y: 0.626 * H + 3, maxW: 0.314 * W, fontWeight: '400', fontSize: 9.6 * sc, minFontSize: 13, fontFamily: '"Moul", "Kantumruy Pro", sans-serif', color: '#ffcc00' },
+        { text: genderText, x: 0.755 * W, y: 0.6255 * H + 3, maxW: 0.21 * W, fontWeight: '700', fontSize: 10.2 * sc, minFontSize: 15, fontFamily: '"Kantumruy Pro", sans-serif', color: '#ffffff' },
+        { text: nameEnText, x: 0.341 * W, y: 0.6715 * H + 3, maxW: 0.62 * W, fontWeight: '700', fontSize: 9.4 * sc, minFontSize: 13, fontFamily: '"Inter", "Kantumruy Pro", sans-serif', color: '#ffffff' },
+        { text: dobText, x: 0.328 * W, y: 0.7175 * H + 3, maxW: 0.344 * W, fontWeight: '700', fontSize: 9.8 * sc, minFontSize: 13, fontFamily: '"Kantumruy Pro", sans-serif', color: '#ffffff' },
+        { text: specialtyText, x: 0.802 * W, y: 0.7175 * H + 3, maxW: 0.175 * W, fontWeight: '700', fontSize: 9.8 * sc, minFontSize: 11, fontFamily: '"Kantumruy Pro", sans-serif', color: '#ffffff' }
+      ],
+      qr: { url: getStaffQrScanUrl(staffKey), x: 0.097 * W, y: 0.798 * H, size: 0.158 * W, padding: 0, borderColor: null, borderRadius: 4, labelBelow: '' }
+    };
+  }
+
+  const genderText = String(s.gender || 'ប្រុស').trim();
+  const dobText = formatDobDisplay(s.dob);
+  const photoW = 0.285 * W;
+  return {
+    templateSrc: 'assets/student-id-card-template.jpg?v=1',
+    photoUrl: (typeof getUserPhoto === 'function' ? getUserPhoto(s) : '') || s.photo || '',
+    fallbackEmoji: genderText === 'ស្រី' ? '👩‍🎓' : '👨‍🎓',
+    photoBox: { shape: 'rect', x: (W - photoW) / 2, y: 0.254 * H, w: photoW, h: 0.22 * H, radius: 5 * sc, borderColor: '#0d387a', borderWidth: 3.5 },
+    fields: [
+      { text: s.id || '-', x: 0.466 * W, y: 0.4895 * H + 2, maxW: 0.44 * W, fontWeight: '800', fontSize: 11 * sc, minFontSize: 16, fontFamily: '"Inter", "Kantumruy Pro", sans-serif', color: '#0a3475' },
+      { text: s.nameKh || s.nameEn || '-', x: 0.334 * W, y: 0.5235 * H + 2, maxW: 0.382 * W, fontWeight: '800', fontSize: 11.5 * sc, minFontSize: 15, fontFamily: '"Kantumruy Pro", sans-serif', color: '#0a3475' },
+      { text: genderText, x: 0.791 * W, y: 0.5235 * H + 2, maxW: 0.15 * W, fontWeight: '800', fontSize: 11.5 * sc, minFontSize: 16, fontFamily: '"Kantumruy Pro", sans-serif', color: '#0a3475' },
+      { text: dobText, x: 0.353 * W, y: 0.5665 * H + 2, maxW: 0.50 * W, fontWeight: '800', fontSize: 11 * sc, minFontSize: 16, fontFamily: '"Kantumruy Pro", sans-serif', color: '#0a3475' }
+    ],
+    qr: { url: getTraineeQrScanUrl(s.id), x: 0.092 * W, y: 0.706 * H, size: 0.218 * W, padding: 6, borderColor: '#cbd5e1', borderRadius: 5 * sc, labelBelow: 'SCAN QR' }
+  };
+}
+
+function paintIdCardCanvasFrame(ctx, templateImg, photoImg, spec) {
+  const W = ID_CARD_CANVAS_W;
+  const H = ID_CARD_CANVAS_H;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  if (templateImg) {
+    ctx.drawImage(templateImg, 0, 0, W, H);
+  }
+
+  const pb = spec.photoBox;
+  ctx.save();
+  if (pb.shape === 'circle') {
+    const cx = pb.x + pb.w / 2;
+    const cy = pb.y + pb.h / 2;
+    const r = Math.min(pb.w, pb.h) / 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+  } else {
+    traceRoundedRectPath(ctx, pb.x, pb.y, pb.w, pb.h, pb.radius || 10);
+    ctx.clip();
+  }
+  ctx.fillStyle = '#f1f5f9';
+  ctx.fillRect(pb.x, pb.y, pb.w, pb.h);
+  if (photoImg) {
+    drawCoverImageInClip(ctx, photoImg, pb.x, pb.y, pb.w, pb.h, true);
+  } else {
+    ctx.fillStyle = '#64748b';
+    ctx.font = `${Math.round(pb.w * 0.34)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(spec.fallbackEmoji, pb.x + pb.w / 2, pb.y + pb.h / 2);
+  }
+  ctx.restore();
+
+  if (pb.borderColor && pb.shape !== 'circle') {
+    ctx.save();
+    traceRoundedRectPath(ctx, pb.x, pb.y, pb.w, pb.h, pb.radius || 10);
+    ctx.strokeStyle = pb.borderColor;
+    ctx.lineWidth = pb.borderWidth || 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const field of spec.fields) {
+    drawFittedTextLine(ctx, field.text, field.x, field.y, field.maxW, field);
+  }
+
+  const q = spec.qr;
+  drawQrCodeOnCardCanvas(ctx, q.url, q.x, q.y, q.size, q);
+  if (q.labelBelow) {
+    ctx.save();
+    ctx.fillStyle = '#0d387a';
+    ctx.font = '800 14px "Kantumruy Pro", Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(q.labelBelow, q.x + q.size / 2, q.y + q.size + 4);
+    ctx.restore();
+  }
+}
+
+function dataUrlToUint8Array(dataUrl) {
+  const base64 = String(dataUrl || '').split(',')[1] || '';
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function renderIdCardJpegBytes(kind, record, canvas, imgCache) {
+  const spec = getIdCardPdfRenderSpec(kind, record);
+  const [templateImg, photoImg] = await Promise.all([
+    loadImageForIdCardCanvas(spec.templateSrc, imgCache),
+    spec.photoUrl ? loadImageForIdCardCanvas(spec.photoUrl, imgCache) : Promise.resolve(null)
+  ]);
+
+  const ctx = canvas.getContext('2d');
+  paintIdCardCanvasFrame(ctx, templateImg, photoImg, spec);
+  try {
+    return dataUrlToUint8Array(canvas.toDataURL('image/jpeg', 0.92));
+  } catch (taintErr) {
+    // Fallback without external tainted photo so PDF export still completes cleanly
+    paintIdCardCanvasFrame(ctx, templateImg, null, spec);
+    return dataUrlToUint8Array(canvas.toDataURL('image/jpeg', 0.92));
+  }
+}
+
+function buildPdfFromCardPages(pagesSpec) {
+  const strBytes = typeof TextEncoder !== 'undefined'
+    ? (enc => s => enc.encode(s))(new TextEncoder())
+    : s => {
+        const arr = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) arr[i] = s.charCodeAt(i) & 0xff;
+        return arr;
+      };
+  const objects = [];
+  const totalPages = pagesSpec.length;
+  const pageRefs = [];
+
+  // Reserve obj 1 (Catalog) and obj 2 (Pages)
+  let nextObjId = 3;
+  const pageEntries = pagesSpec.map(page => {
+    const pageObjId = nextObjId++;
+    const contentObjId = nextObjId++;
+    pageRefs.push(`${pageObjId} 0 R`);
+
+    const Wpt = page.pageWidthMm * PDF_PT_PER_MM;
+    const Hpt = page.pageHeightMm * PDF_PT_PER_MM;
+    const cmdLines = [];
+    const xObjectEntries = [];
+
+    page.items.forEach((item, idx) => {
+      const imgObjId = nextObjId++;
+      const imName = `Im${idx}`;
+      xObjectEntries.push(`/${imName} ${imgObjId} 0 R`);
+
+      const xPt = item.xMm * PDF_PT_PER_MM;
+      const yPt = (page.pageHeightMm - item.yMm - item.hMm) * PDF_PT_PER_MM;
+      const wPt = item.wMm * PDF_PT_PER_MM;
+      const hPt = item.hMm * PDF_PT_PER_MM;
+
+      cmdLines.push(`q ${wPt.toFixed(3)} 0 0 ${hPt.toFixed(3)} ${xPt.toFixed(3)} ${yPt.toFixed(3)} cm /${imName} Do Q`);
+
+      if (item.dashedOutline) {
+        const padPt = 1.0 * PDF_PT_PER_MM;
+        cmdLines.push(`q 0.71 w 0.392 0.455 0.545 RG [2.8 2.2] 0 d ${(xPt - padPt).toFixed(3)} ${(yPt - padPt).toFixed(3)} ${(wPt + padPt * 2).toFixed(3)} ${(hPt + padPt * 2).toFixed(3)} re S Q`);
+      } else if (item.borderStroke) {
+        cmdLines.push(`q 0.71 w 0.796 0.835 0.882 RG ${xPt.toFixed(3)} ${yPt.toFixed(3)} ${wPt.toFixed(3)} ${hPt.toFixed(3)} re S Q`);
+      }
+
+      const imgHeader = `${imgObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${item.pxW} /Height ${item.pxH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${item.jpegBytes.length} >>\nstream\n`;
+      objects.push({ id: imgObjId, chunks: [strBytes(imgHeader), item.jpegBytes, strBytes('\nendstream\nendobj\n')] });
+    });
+
+    const streamStr = cmdLines.join('\n') + '\n';
+    const streamBytes = strBytes(streamStr);
+    const contentHeader = `${contentObjId} 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`;
+    objects.push({ id: contentObjId, chunks: [strBytes(contentHeader), streamBytes, strBytes('endstream\nendobj\n')] });
+
+    const pageStr = `${pageObjId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${Wpt.toFixed(3)} ${Hpt.toFixed(3)}] /Resources << /XObject << ${xObjectEntries.join(' ')} >> >> /Contents ${contentObjId} 0 R >>\nendobj\n`;
+    objects.push({ id: pageObjId, chunks: [strBytes(pageStr)] });
+
+    return pageObjId;
+  });
+
+  if (pageEntries.length === 0) {
+    throw new Error('No pages provided for PDF generation');
+  }
+
+  objects.push({ id: 1, chunks: [strBytes('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')] });
+  objects.push({ id: 2, chunks: [strBytes(`2 0 obj\n<< /Type /Pages /Kids [${pageRefs.join(' ')}] /Count ${totalPages} >>\nendobj\n`)] });
+  objects.sort((a, b) => a.id - b.id);
+
+  const header = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]);
+  const parts = [header];
+  const offsets = new Array(objects.length + 1).fill(0);
+  let cursor = header.length;
+
+  for (const obj of objects) {
+    offsets[obj.id] = cursor;
+    for (const chunk of obj.chunks) {
+      parts.push(chunk);
+      cursor += chunk.length;
+    }
+  }
+
+  const xrefOffset = cursor;
+  const xrefLines = [`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`];
+  for (let id = 1; id <= objects.length; id++) {
+    xrefLines.push(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+  }
+  xrefLines.push(`trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+  const footer = strBytes(xrefLines.join(''));
+  parts.push(footer);
+  cursor += footer.length;
+
+  const out = new Uint8Array(cursor);
+  let pos = 0;
+  for (const p of parts) {
+    out.set(p, pos);
+    pos += p.length;
+  }
+  return out;
+}
+window.buildPdfFromCardPages = buildPdfFromCardPages;
+
+function triggerPdfFileDownload(pdfBytes, filename) {
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  if (document.body) document.body.appendChild(link);
+  link.click();
+  setTimeout(() => {
+    if (link.parentNode) link.parentNode.removeChild(link);
+    URL.revokeObjectURL(url);
+  }, 3000);
+}
+
+function buildSafePdfFilename(prefix, rawLabel) {
+  const safe = String(rawLabel || '').trim().replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '');
+  return safe ? `${prefix}_${safe}.pdf` : `${prefix}.pdf`;
+}
+
+async function generateAndDownloadIdCardsPdf({ mode, kind, items, useCutLines, filename, triggerBtn }) {
+  if (!Array.isArray(items) || items.length === 0) {
+    showToast('មិនមានទិន្នន័យប័ណ្ណសម្រាប់បង្កើត PDF ទេ!', 'warning');
+    return null;
+  }
+
+  const originalHtml = triggerBtn ? triggerBtn.innerHTML : '';
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> កំពុងបង្កើត PDF...';
+  }
+
+  try {
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = ID_CARD_CANVAS_W;
+    canvas.height = ID_CARD_CANVAS_H;
+    const imgCache = new Map();
+    const pagesSpec = [];
+
+    if (mode === 'single') {
+      const jpegBytes = await renderIdCardJpegBytes(kind, items[0], canvas, imgCache);
+      const cardWMm = 74.1;
+      const cardHMm = 114.6;
+      pagesSpec.push({
+        pageWidthMm: 210,
+        pageHeightMm: 297,
+        items: [{
+          xMm: (210 - cardWMm) / 2,
+          yMm: 14,
+          wMm: cardWMm,
+          hMm: cardHMm,
+          pxW: ID_CARD_CANVAS_W,
+          pxH: ID_CARD_CANVAS_H,
+          jpegBytes,
+          borderStroke: true
+        }]
+      });
+    } else {
+      const cols = 5;
+      const colGapMm = 2.6;
+      const rowGapMm = 4.0;
+      const cardWMm = 51.2;
+      const cardHMm = 79.2;
+      const gridWMm = cols * cardWMm + (cols - 1) * colGapMm;
+      const startXMm = (297 - gridWMm) / 2; // 15.3mm left & right (>10mm paper margin)
+      const startYMm = 10.0;                // exact 10mm top margin
+
+      const pageChunks = chunkArrayForA4(items, ID_CARDS_PER_A4_PAGE);
+      for (const chunk of pageChunks) {
+        const pageItems = [];
+        for (let idx = 0; idx < chunk.length; idx++) {
+          const row = Math.floor(idx / cols);
+          const col = idx % cols;
+          const jpegBytes = await renderIdCardJpegBytes(kind, chunk[idx], canvas, imgCache);
+          pageItems.push({
+            xMm: startXMm + col * (cardWMm + colGapMm),
+            yMm: startYMm + row * (cardHMm + rowGapMm),
+            wMm: cardWMm,
+            hMm: cardHMm,
+            pxW: ID_CARD_CANVAS_W,
+            pxH: ID_CARD_CANVAS_H,
+            jpegBytes,
+            dashedOutline: !!useCutLines
+          });
+        }
+        pagesSpec.push({ pageWidthMm: 297, pageHeightMm: 210, items: pageItems });
+      }
+    }
+
+    const pdfBytes = buildPdfFromCardPages(pagesSpec);
+    triggerPdfFileDownload(pdfBytes, filename);
+    showToast(`បានទាញយកឯកសារ PDF (${items.length} ប័ណ្ណ • ${pagesSpec.length} ទំព័រ) ជោគជ័យ!`, 'success');
+    return pdfBytes;
+  } catch (err) {
+    console.error('Failed to generate ID Card PDF:', err);
+    showToast('មានបញ្ហាក្នុងការបង្កើតឯកសារ PDF!', 'error');
+    return null;
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.innerHTML = originalHtml;
+    }
+  }
+}
+
+function downloadTraineeIdCardPdf(id, triggerBtn = null) {
+  const ctx = resolveTraineeSelectionContext(
+    id,
+    'មិនមានទិន្នន័យគរុនិស្សិតដើម្បីទាញយក PDF ទេ!',
+    'សុំអភ័យទោស! គរុនិស្សិតអាចទាញយកបានតែប័ណ្ណសម្គាល់ខ្លួនឯងប៉ុណ្ណោះ។'
+  );
+  if (!ctx || !ctx.t) return Promise.resolve(null);
+  const t = ctx.t;
+  return generateAndDownloadIdCardsPdf({
+    mode: 'single',
+    kind: 'trainee',
+    items: [t],
+    useCutLines: false,
+    filename: buildSafePdfFilename('KTPTTC_Trainee_ID_Card', `${t.id || ''}_${t.nameEn || ''}`),
+    triggerBtn
+  });
+}
+window.downloadTraineeIdCardPdf = downloadTraineeIdCardPdf;
+
+function downloadBatchTraineeIdCardsPdf(triggerBtn = null) {
+  if (isStudentIdCardOnlyMode()) {
+    showToast('សុំអភ័យទោស! គរុនិស្សិតមិនអាចទាញយកប័ណ្ណជាក្រុមបានទេ។', 'warning');
+    return Promise.resolve(null);
+  }
+  const { selected } = getBatchFilteredAndSelectedStudents();
+  if (selected.length === 0) {
+    showToast('សូមជ្រើសរើសប័ណ្ណគរុនិស្សិតយ៉ាងតិច ១ មុននឹងទាញយក PDF!', 'warning');
+    return Promise.resolve(null);
+  }
+  return generateAndDownloadIdCardsPdf({
+    mode: 'a4',
+    kind: 'trainee',
+    items: selected,
+    useCutLines: batchIdCardShowCutLines,
+    filename: buildSafePdfFilename('KTPTTC_Trainee_ID_Cards_A4', batchIdCardFilterClass === 'all' ? 'All' : batchIdCardFilterClass),
+    triggerBtn
+  });
+}
+window.downloadBatchTraineeIdCardsPdf = downloadBatchTraineeIdCardsPdf;
+
+function downloadStaffIdCardPdf(id = null, triggerBtn = null) {
+  if (isStudentIdCardOnlyMode()) {
+    showToast('សុំអភ័យទោស! គរុនិស្សិតមិនអាចទាញយកប័ណ្ណគ្រូឧទ្ទេស ឬបុគ្គលិកបានទេ។', 'warning');
+    return Promise.resolve(null);
+  }
+  const allStaff = getAllEnteredStaff(true);
+  const cleanId = String(id || '').trim().toLowerCase();
+  const s = allStaff.find(u => [u.id, u.username].some(k => k && String(k).trim().toLowerCase() === cleanId))
+    || (stmsData.users || []).find(u => u && !isTraineeUserRecord(u) && [u.id, u.username].some(k => k && String(k).trim().toLowerCase() === cleanId))
+    || allStaff[0];
+  if (!s) {
+    showToast('មិនមានទិន្នន័យគ្រូឧទ្ទេស ឬបុគ្គលិកដើម្បីទាញយក PDF ទេ!', 'warning');
+    return Promise.resolve(null);
+  }
+  return generateAndDownloadIdCardsPdf({
+    mode: 'single',
+    kind: 'staff',
+    items: [s],
+    useCutLines: false,
+    filename: buildSafePdfFilename('KTPTTC_Staff_ID_Card', `${s.nameEn || s.username || s.id || ''}`),
+    triggerBtn
+  });
+}
+window.downloadStaffIdCardPdf = downloadStaffIdCardPdf;
+
+function downloadBatchStaffIdCardsPdf(triggerBtn = null) {
+  if (isStudentIdCardOnlyMode()) {
+    showToast('សុំអភ័យទោស! គរុនិស្សិតមិនអាចទាញយកប័ណ្ណបុគ្គលិកបានទេ។', 'warning');
+    return Promise.resolve(null);
+  }
+  const { selected } = getBatchFilteredAndSelectedStaff();
+  if (selected.length === 0) {
+    showToast('សូមជ្រើសរើសប័ណ្ណគ្រូឧទ្ទេស / បុគ្គលិកយ៉ាងតិច ១ មុននឹងទាញយក PDF!', 'warning');
+    return Promise.resolve(null);
+  }
+  return generateAndDownloadIdCardsPdf({
+    mode: 'a4',
+    kind: 'staff',
+    items: selected,
+    useCutLines: batchIdCardShowCutLines,
+    filename: buildSafePdfFilename('KTPTTC_Staff_ID_Cards_A4', batchStaffCardFilterSubject === 'all' ? 'All' : batchStaffCardFilterSubject),
+    triggerBtn
+  });
+}
+window.downloadBatchStaffIdCardsPdf = downloadBatchStaffIdCardsPdf;
 
 // Edit Trainee Status (Active, Suspended, Graduated, Withdrawn)
 function editTraineeStatus(id) {
