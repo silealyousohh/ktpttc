@@ -1002,89 +1002,142 @@ body:has(.admin-portal-container) .stms-content-viewport {
 }
 
 /* Staff / Trainer ID Card Overlay (662:1024 exact coordinate mapping) */
+.trainee-id-card.trainee-id-card-staff .id-card-field {
+  color: #ffffff;
+  line-height: 1.45;
+  padding-top: 1px;
+  padding-bottom: 2px;
+}
+
 .trainee-id-card.trainee-id-card-staff .staff-card-photo-box {
-  left: 35.42%;
-  top: 22.42%;
+  left: 26.06%;
+  top: 29.49%;
   transform: none;
-  width: 29.25%;
-  height: 21.38%;
-  border-radius: 0;
+  width: 47.58%;
+  height: 30.76%;
+  border-radius: 50%;
   border: none;
   box-shadow: none;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-name {
-  top: 50.8%;
-  left: 36.2%;
-  width: 36.2%;
-  font-size: 11px;
+  top: 62.6%;
+  left: 35.6%;
+  width: 31.4%;
+  font-family: 'Moul', 'Kantumruy Pro', sans-serif;
+  font-weight: 400;
+  color: #ffcc00;
+  font-size: 9.6px;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-name.staff-field-compact {
+  font-size: 8.1px;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-gender {
-  top: 50.8%;
-  left: 81.1%;
-  width: 14%;
-  font-size: 11px;
+  top: 62.55%;
+  left: 75.5%;
+  width: 21%;
+  font-size: 10.2px;
+  font-weight: 700;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-name-en {
-  top: 55.1%;
-  left: 39.2%;
-  width: 53%;
-  font-size: 10px;
+  top: 67.15%;
+  left: 34.1%;
+  width: 62%;
+  font-family: 'Inter', 'Kantumruy Pro', sans-serif;
+  font-weight: 700;
+  font-size: 9.4px;
   letter-spacing: 0.2px;
 }
 
+.trainee-id-card.trainee-id-card-staff .staff-card-field-name-en.staff-field-compact {
+  font-size: 8.2px;
+}
+
 .trainee-id-card.trainee-id-card-staff .staff-card-field-dob {
-  top: 59.3%;
-  left: 37.3%;
-  width: 52%;
-  font-size: 11px;
+  top: 71.75%;
+  left: 32.8%;
+  width: 34.4%;
+  font-size: 9.8px;
+  font-weight: 700;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-field-specialty {
-  top: 63.0%;
-  left: 27.2%;
-  width: 65%;
-  font-size: 10.5px;
+  top: 71.75%;
+  left: 80.2%;
+  width: 17.5%;
+  font-size: 9.8px;
+  font-weight: 700;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-specialty.staff-spec-md {
+  font-size: 7.8px;
+  top: 71.95%;
+}
+
+.trainee-id-card.trainee-id-card-staff .staff-card-field-specialty.staff-spec-lg {
+  font-size: 6.7px;
+  top: 72.1%;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-qr-wrap {
   position: absolute;
-  left: 11.4%;
-  top: 73.3%;
-  width: 16.5%;
+  left: 9.7%;
+  top: 79.8%;
+  width: 15.8%;
   z-index: 1;
 }
 
 .trainee-id-card.trainee-id-card-staff .staff-card-qr-box {
-  border-radius: 3px;
-  padding: 2px;
+  border-radius: 2px;
+  border: none;
+  padding: 0;
   box-shadow: none;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-photo-box {
   border-width: 0;
-  border-radius: 0;
+  border-radius: 50%;
 }
 
-.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name,
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name {
+  font-size: 6.9px;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name.staff-field-compact {
+  font-size: 5.9px;
+}
+
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-gender,
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-dob {
-  font-size: 7.9px;
+  font-size: 7.1px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name-en {
-  font-size: 7.2px;
+  font-size: 6.8px;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-name-en.staff-field-compact {
+  font-size: 5.9px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty {
-  font-size: 7.6px;
+  font-size: 7.1px;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty.staff-spec-md {
+  font-size: 5.8px;
+}
+
+.trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-field-specialty.staff-spec-lg {
+  font-size: 5.0px;
 }
 
 .trainee-id-card.trainee-id-card-staff.id-card-a4-item .staff-card-qr-box {
-  padding: 0.45mm;
-  border-radius: 0.7mm;
+  padding: 0;
+  border-radius: 0.5mm;
 }
 
 /* Batch Modal A4 Page Preview (5 cols x 2 rows Portrait Cards) */
@@ -2694,6 +2747,7 @@ body:has(.admin-portal-container) .stms-content-viewport {
 }
 
 @media print {
+
   html,
   body {
     width: auto !important;

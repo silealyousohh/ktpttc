@@ -3971,28 +3971,79 @@ function getStaffQrScanUrl(staffId) {
 }
 window.getStaffQrScanUrl = getStaffQrScanUrl;
 
+const KHMER_DIGITS = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
+const KHMER_MONTHS = ['មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា', 'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'];
+
+function toKhmerDigits(value) {
+  return String(value == null ? '' : value).replace(/\d/g, d => KHMER_DIGITS[Number(d)]);
+}
+
+function formatStaffDobKhmer(dob) {
+  const raw = String(dob || '').trim();
+  if (!raw) return '-';
+  let day, month, year;
+  if (raw.includes('-')) {
+    const parts = raw.split('-');
+    if (parts.length === 3) {
+      if (parts[0].length === 4) {
+        year = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10);
+        day = parseInt(parts[2], 10);
+      } else {
+        day = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10);
+        year = parseInt(parts[2], 10);
+      }
+    }
+  } else if (raw.includes('/')) {
+    const parts = raw.split('/');
+    if (parts.length === 3) {
+      if (parts[2].length === 4) {
+        day = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10);
+        year = parseInt(parts[2], 10);
+      } else if (parts[0].length === 4) {
+        year = parseInt(parts[0], 10);
+        month = parseInt(parts[1], 10);
+        day = parseInt(parts[2], 10);
+      }
+    }
+  }
+  if (year && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+    return `${toKhmerDigits(String(day).padStart(2, '0'))} ${KHMER_MONTHS[month - 1]} ${toKhmerDigits(year)}`;
+  }
+  return formatDobDisplay(raw);
+}
+
 function renderStaffIdCardHtml(staff, options = {}) {
   const variant = options.variant || 'single';
   const cardIdAttr = options.cardId ? ` id="${escapeHtml(options.cardId)}"` : '';
   const variantClass = variant === 'a4' ? ' id-card-a4-item' : '';
   const s = staff || {};
-  const genderText = String(s.gender || (s.nameKh && s.nameKh.includes('ស្រី') ? 'ស្រី' : 'ប្រុស')).trim();
-  const dobText = formatDobDisplay(s.dob);
+  const nameKhText = String(s.nameKh || s.nameEn || '-').trim();
+  const genderText = String(s.gender || (nameKhText.includes('ស្រី') ? 'ស្រី' : 'ប្រុស')).trim();
+  const dobText = formatStaffDobKhmer(s.dob);
   const nameEnText = String(s.nameEn || '').trim().toUpperCase() || '-';
   const specialtyText = resolveStaffSpecialtyDisplay(s);
-  const staffKey = s.id || s.username || s.nameKh || 'STAFF';
+  const staffKey = s.id || s.username || nameKhText || 'STAFF';
   const photoHtml = buildIdCardPhotoHtml(s, variant, genderText === 'ស្រី' ? '👩‍🏫' : '👨‍🏫');
+
+  const nameLenClass = nameKhText.length > 14 ? ' staff-field-compact' : '';
+  const nameEnLenClass = nameEnText.length > 20 ? ' staff-field-compact' : '';
+  const specLenClass = specialtyText.length > 11
+    ? ' staff-spec-lg'
+    : (specialtyText.length > 5 ? ' staff-spec-md' : '');
 
   return `
     <div class="trainee-id-card trainee-id-card-staff${variantClass}"${cardIdAttr}>
-      <img src="assets/staff-id-card-template.jpg?v=1" alt="ទម្រង់ប័ណ្ណសម្គាល់ខ្លួនគ្រូឧទ្ទេស KTPTTC" class="id-card-template-bg">
+      <img src="assets/staff-id-card-template.jpg?v=2" alt="ទម្រង់ប័ណ្ណសម្គាល់ខ្លួនគ្រូឧទ្ទេស KTPTTC" class="id-card-template-bg">
 
       <div class="id-card-photo-box staff-card-photo-box">${photoHtml}</div>
-      <div class="id-card-field staff-card-field-name">${escapeHtml(s.nameKh || s.nameEn || '-')}</div>
+      <div class="id-card-field staff-card-field-name${nameLenClass}">${escapeHtml(nameKhText)}</div>
       <div class="id-card-field staff-card-field-gender">${escapeHtml(genderText)}</div>
-      <div class="id-card-field staff-card-field-name-en">${escapeHtml(nameEnText)}</div>
+      <div class="id-card-field staff-card-field-name-en${nameEnLenClass}">${escapeHtml(nameEnText)}</div>
       <div class="id-card-field staff-card-field-dob">${escapeHtml(dobText)}</div>
-      <div class="id-card-field staff-card-field-specialty">${escapeHtml(specialtyText)}</div>
+      <div class="id-card-field staff-card-field-specialty${specLenClass}">${escapeHtml(specialtyText)}</div>
 
       <div class="staff-card-qr-wrap">
         <div class="id-card-qr-box staff-card-qr-box">${buildTraineeQrSvgMarkup(getStaffQrScanUrl(staffKey), `Staff QR ${s.nameKh || staffKey}`)}</div>
