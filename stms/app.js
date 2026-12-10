@@ -2075,29 +2075,41 @@ function renderDashboardView(container) {
             <h4 style="color:#1e3a8a; font-size:0.9rem; margin:0;"><i class="fas fa-calendar-day" style="color:#4f46e5;"></i> កាលវិភាគបង្រៀនថ្ងៃនេះ</h4>
             <a onclick="navigateView('timetable')" style="color:#2563eb; font-size:0.75rem; font-weight:700; text-decoration:none; cursor:pointer;">មើលកាលវិភាគ &rarr;</a>
           </div>
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #2563eb; border-radius:6px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <strong style="color:#0f172a; font-size:0.83rem;">គរុកោសល្យទូទៅ</strong>
-                <div style="font-size:0.74rem; color:#64748b;">បន្ទប់ ១០១ &bull; គ្រូឧទ្ទេសជំនាញ</div>
+          ${(() => {
+            const dayByJsIdx = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'];
+            const todayKh = dayByJsIdx[new Date().getDay()] || 'ចន្ទ';
+            const todaySlots = typeof getAllTimetableSlots === 'function'
+              ? getAllTimetableSlots('all', todayKh, 'all', 'all', 'all')
+              : [];
+            if (todaySlots.length === 0) {
+              return `
+                <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; padding:14px; text-align:center; font-size:0.8rem; color:#64748b;">
+                  មិនទាន់មានម៉ោងបង្រៀនសម្រាប់ថ្ងៃ<strong>${escapeHtml(todayKh)}</strong> នៅឡើយទេ
+                </div>
+              `;
+            }
+            const grouped = typeof groupTimetableSlotsByClass === 'function'
+              ? groupTimetableSlotsByClass(todaySlots).filter(g => g.slots.length > 0)
+              : [{ className: 'កាលវិភាគ', slots: todaySlots }];
+            return grouped.slice(0, 4).map(g => `
+              <div style="margin-bottom:10px;">
+                <div style="font-size:0.74rem; font-weight:800; color:#1e3a8a; margin-bottom:4px; display:flex; align-items:center; gap:5px;">
+                  <i class="fas fa-school" style="color:#0284c7;"></i> ${escapeHtml(g.className)} (${g.slots.length})
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  ${g.slots.slice(0, 3).map(sl => `
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #2563eb; border-radius:6px; padding:7px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                      <div>
+                        <strong style="color:#0f172a; font-size:0.81rem;">${escapeHtml(sl.subject)}</strong>
+                        <div style="font-size:0.72rem; color:#64748b;">${escapeHtml(sl.room)} &bull; ${escapeHtml(sl.trainer)}</div>
+                      </div>
+                      <span style="font-size:0.72rem; font-weight:700; color:#2563eb; background:#eff6ff; padding:2px 7px; border-radius:4px; white-space:nowrap;">${escapeHtml(sl.period)}</span>
+                    </div>
+                  `).join('')}
+                </div>
               </div>
-              <span style="font-size:0.75rem; font-weight:700; color:#2563eb; background:#eff6ff; padding:2px 8px; border-radius:4px;">07:00 - 08:00</span>
-            </div>
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #10b981; border-radius:6px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <strong style="color:#0f172a; font-size:0.83rem;">គណិតវិទ្យា</strong>
-                <div style="font-size:0.74rem; color:#64748b;">បន្ទប់ ១០១ &bull; គ្រូឧទ្ទេសជំនាញ</div>
-              </div>
-              <span style="font-size:0.75rem; font-weight:700; color:#10b981; background:#ecfdf5; padding:2px 8px; border-radius:4px;">08:00 - 09:00</span>
-            </div>
-            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:3px solid #f59e0b; border-radius:6px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
-              <div>
-                <strong style="color:#0f172a; font-size:0.83rem;">ភាសាខ្មែរ</strong>
-                <div style="font-size:0.74rem; color:#64748b;">បន្ទប់ ១០១ &bull; គ្រូឧទ្ទេសជំនាញ</div>
-              </div>
-              <span style="font-size:0.75rem; font-weight:700; color:#d97706; background:#fffbeb; padding:2px 8px; border-radius:4px;">13:00 - 14:00</span>
-            </div>
-          </div>
+            `).join('');
+          })()}
         </div>
 
         <!-- Requests & System Health -->
@@ -5562,6 +5574,7 @@ var DEFAULT_SYSTEM_CLASSES = (typeof window !== 'undefined' && Array.isArray(win
 window.DEFAULT_SYSTEM_CLASSES = DEFAULT_SYSTEM_CLASSES;
 
 let currentAdminTimetableClassFilter = 'all';
+let currentModalAdminTimetableClass = null;
 let currentAdminTimetableDayFilter = 'all';
 let currentAdminTimetableSemesterFilter = 'ឆមាសទី ១';
 let currentAdminTimetableDeliveryModeFilter = 'all'; // 'all', 'online', 'in-person'
@@ -5836,6 +5849,84 @@ function renderWeekCyclePillGroupHtml(activeWeek, onSelectExprFn, labelText = '�
   `;
 }
 
+function escTimetableJsArg(str) {
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+  return esc(String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+}
+
+function getAvailableTimetableClasses() {
+  const raw = typeof getAllSystemClasses === 'function' ? getAllSystemClasses() : [];
+  const list = Array.isArray(raw) && raw.length > 0 ? raw : (Array.isArray(DEFAULT_SYSTEM_CLASSES) ? DEFAULT_SYSTEM_CLASSES : []);
+  const seen = new Set();
+  return list.map(c => String(c || '').trim()).filter(c => c && !seen.has(c) && (seen.add(c), true));
+}
+
+function getClassTimetableSlotCounts(semFilter = null, modeFilter = null, weekFilter = null, dayFilter = 'all') {
+  const all = getAllTimetableSlots('all', dayFilter, semFilter, modeFilter, weekFilter);
+  const counts = {};
+  all.forEach(sl => {
+    const cls = (sl && sl.className) ? String(sl.className).trim() : '';
+    if (cls) counts[cls] = (counts[cls] || 0) + 1;
+  });
+  return { counts, total: all.length };
+}
+
+function groupTimetableSlotsByClass(slots, orderedClasses = null) {
+  const map = new Map();
+  const baseOrder = Array.isArray(orderedClasses) ? orderedClasses : getAvailableTimetableClasses();
+  baseOrder.forEach(cls => {
+    const clean = String(cls || '').trim();
+    if (clean && !map.has(clean)) map.set(clean, []);
+  });
+  (slots || []).forEach(sl => {
+    const cls = (sl && sl.className) ? String(sl.className).trim() : 'ថ្នាក់រៀន';
+    if (!map.has(cls)) map.set(cls, []);
+    map.get(cls).push(sl);
+  });
+  const result = [];
+  map.forEach((clsSlots, className) => {
+    result.push({ className, slots: clsSlots });
+  });
+  return result;
+}
+
+function renderTimetableClassPillStripHtml(classes, activeClass, countsMap, onSelectExprFn, opts = {}) {
+  const esc = typeof escapeHtml === 'function' ? escapeHtml : (s => String(s || ''));
+  const list = Array.isArray(classes) ? classes : [];
+  const counts = countsMap || {};
+  const includeAll = opts.includeAll !== false;
+  const labelText = opts.labelText || 'បែងចែកតាមថ្នាក់៖';
+  const allLabel = opts.allLabel || `គ្រប់ថ្នាក់ (${list.length})`;
+  const totalCount = typeof opts.totalCount === 'number'
+    ? opts.totalCount
+    : list.reduce((sum, c) => sum + (counts[c] || 0), 0);
+
+  return `
+    <div class="timetable-class-strip">
+      <span class="timetable-class-strip-label">
+        <i class="fas fa-school" style="color:#0284c7;"></i> ${esc(labelText)}
+      </span>
+      ${includeAll ? `
+        <button type="button" class="timetable-pill-tab timetable-class-pill ${activeClass === 'all' ? 'active' : ''}" onclick="${onSelectExprFn('all')}">
+          <i class="fas fa-layer-group" style="font-size:0.7rem;"></i>
+          <span>${esc(allLabel)}</span>
+          <span class="tt-class-count-badge">${totalCount}</span>
+        </button>
+      ` : ''}
+      ${list.map(cls => {
+        const cnt = counts[cls] || 0;
+        const isAct = activeClass === cls;
+        return `
+          <button type="button" class="timetable-pill-tab timetable-class-pill ${isAct ? 'active' : ''}" onclick="${onSelectExprFn(cls)}">
+            <span>${esc(cls)}</span>
+            <span class="tt-class-count-badge ${cnt > 0 ? 'has-slots' : ''}">${cnt}</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
 function handleAdminTimetableWeekChange(weekVal) {
   currentAdminTimetableWeekFilter = normalizeWeekCycleValue(weekVal);
   if (currentView === 'admin-portal') {
@@ -5846,7 +5937,7 @@ function handleAdminTimetableWeekChange(weekVal) {
   if (typeof document !== 'undefined') {
     const adminModal = document.getElementById('adminTimetableModal');
     if (adminModal) {
-      openAdminTimetableModal(currentAdminTimetableClassFilter, currentAdminTimetableSemesterFilter, currentAdminTimetableDeliveryModeFilter, currentAdminTimetableWeekFilter);
+      openAdminTimetableModal(currentModalAdminTimetableClass || currentAdminTimetableClassFilter, currentAdminTimetableSemesterFilter, currentAdminTimetableDeliveryModeFilter, currentAdminTimetableWeekFilter);
     }
   }
 }
@@ -5860,7 +5951,7 @@ function handleAdminTimetableSemesterChange(sem) {
   }
   const adminModal = document.getElementById('adminTimetableModal');
   if (adminModal) {
-    openAdminTimetableModal(currentAdminTimetableClassFilter, sem, currentAdminTimetableDeliveryModeFilter, currentAdminTimetableWeekFilter);
+    openAdminTimetableModal(currentModalAdminTimetableClass || currentAdminTimetableClassFilter, sem, currentAdminTimetableDeliveryModeFilter, currentAdminTimetableWeekFilter);
   }
 }
 window.handleAdminTimetableSemesterChange = handleAdminTimetableSemesterChange;
@@ -5874,7 +5965,7 @@ function handleAdminTimetableDeliveryModeChange(mode) {
   }
   const adminModal = document.getElementById('adminTimetableModal');
   if (adminModal) {
-    openAdminTimetableModal(currentAdminTimetableClassFilter, currentAdminTimetableSemesterFilter, mode, currentAdminTimetableWeekFilter);
+    openAdminTimetableModal(currentModalAdminTimetableClass || currentAdminTimetableClassFilter, currentAdminTimetableSemesterFilter, mode, currentAdminTimetableWeekFilter);
   }
 }
 window.handleAdminTimetableDeliveryModeChange = handleAdminTimetableDeliveryModeChange;
@@ -5955,6 +6046,30 @@ function getAllTimetableSlots(classFilter = 'all', dayFilter = 'all', semesterFi
       });
     });
   });
+
+  const classOrder = getAvailableTimetableClasses();
+  list.sort((a, b) => {
+    if (a.className !== b.className) {
+      const iA = classOrder.indexOf(a.className);
+      const iB = classOrder.indexOf(b.className);
+      if (iA !== -1 && iB !== -1) return iA - iB;
+      if (iA !== -1) return -1;
+      if (iB !== -1) return 1;
+      return a.className.localeCompare(b.className, 'km');
+    }
+    const dA = TIMETABLE_DAYS.indexOf(a.day);
+    const dB = TIMETABLE_DAYS.indexOf(b.day);
+    if (dA !== dB) {
+      if (dA === -1) return 1;
+      if (dB === -1) return -1;
+      return dA - dB;
+    }
+    const rA = parsePeriodRange(a.period);
+    const rB = parsePeriodRange(b.period);
+    if (rA && rB) return rA.startMin - rB.startMin;
+    return (a.period || '').localeCompare(b.period || '');
+  });
+
   return list;
 }
 
@@ -6055,7 +6170,7 @@ function deleteTimetableSlot(slotId) {
     }
     const adminModal = document.getElementById('adminTimetableModal');
     if (adminModal) {
-      openAdminTimetableModal(currentAdminTimetableClassFilter, currentAdminTimetableSemesterFilter, currentAdminTimetableDeliveryModeFilter, currentAdminTimetableWeekFilter);
+      openAdminTimetableModal(currentModalAdminTimetableClass || currentAdminTimetableClassFilter, currentAdminTimetableSemesterFilter, currentAdminTimetableDeliveryModeFilter, currentAdminTimetableWeekFilter);
     }
   }
 }
@@ -6088,23 +6203,33 @@ function openSelectTimetableSemesterModal(className, selectedWeek = null) {
         </div>
 
         <div class="stms-modal-body" style="padding:22px;">
-          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 14px; margin-bottom:16px;">
-            <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:800; color:#1e3a8a; margin-bottom:8px;">
-              <i class="fas fa-calendar-week" style="color:#0284c7;"></i> ជ្រើសរើសកាលវិភាគតាមសប្ដាហ៍៖
-            </label>
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:8px;">
-              <label style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:700; color:#0f172a;">
-                <input type="radio" name="genTimetableWeekRadio" value="សប្ដាហ៍ទី១-៣" ${defaultWeek === 'សប្ដាហ៍ទី១-៣' ? 'checked' : ''}>
-                <span>សប្ដាហ៍ទី១-៣</span>
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 14px; margin-bottom:16px;">
+            <div>
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:800; color:#1e3a8a; margin-bottom:8px;">
+                <i class="fas fa-school" style="color:#2563eb;"></i> ជ្រើសរើសថ្នាក់រៀន៖
               </label>
-              <label style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:700; color:#0f172a;">
-                <input type="radio" name="genTimetableWeekRadio" value="សប្ដាហ៍ទី២-៤" ${defaultWeek === 'សប្ដាហ៍ទី២-៤' ? 'checked' : ''}>
-                <span>សប្ដាហ៍ទី២-៤</span>
+              <select id="genTimetableClassSelect" class="form-input" style="height:36px; border-radius:8px; border:1.5px solid #cbd5e1; font-weight:700; font-size:0.82rem; background:#ffffff; color:#0f172a;">
+                ${availableClasses.map(c => `<option value="${escapeHtml(c)}" ${c === targetClass ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label style="display:flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:800; color:#1e3a8a; margin-bottom:8px;">
+                <i class="fas fa-calendar-week" style="color:#0284c7;"></i> ជ្រើសរើសកាលវិភាគតាមសប្ដាហ៍៖
               </label>
-              <label style="display:flex; align-items:center; gap:8px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:8px; padding:8px 10px; cursor:pointer; font-size:0.8rem; font-weight:700; color:#0f172a;">
-                <input type="radio" name="genTimetableWeekRadio" value="both" ${defaultWeek === 'both' ? 'checked' : ''}>
-                <span>ទាំង ២ (ទី១-៣ &amp; ទី២-៤)</span>
-              </label>
+              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:6px;">
+                <label style="display:flex; align-items:center; gap:6px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:8px; padding:6px 8px; cursor:pointer; font-size:0.78rem; font-weight:700; color:#0f172a;">
+                  <input type="radio" name="genTimetableWeekRadio" value="សប្ដាហ៍ទី១-៣" ${defaultWeek === 'សប្ដាហ៍ទី១-៣' ? 'checked' : ''}>
+                  <span>សប្ដាហ៍ទី១-៣</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:8px; padding:6px 8px; cursor:pointer; font-size:0.78rem; font-weight:700; color:#0f172a;">
+                  <input type="radio" name="genTimetableWeekRadio" value="សប្ដាហ៍ទី២-៤" ${defaultWeek === 'សប្ដាហ៍ទី២-៤' ? 'checked' : ''}>
+                  <span>សប្ដាហ៍ទី២-៤</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:8px; padding:6px 8px; cursor:pointer; font-size:0.78rem; font-weight:700; color:#0f172a;">
+                  <input type="radio" name="genTimetableWeekRadio" value="both" ${defaultWeek === 'both' ? 'checked' : ''}>
+                  <span>ទាំង ២ សប្ដាហ៍</span>
+                </label>
+              </div>
             </div>
           </div>
 
@@ -6147,7 +6272,7 @@ function openSelectTimetableSemesterModal(className, selectedWeek = null) {
                   </div>
                 </div>
               </div>
-              <button type="button" class="btn btn-primary" onclick="const w=document.querySelector('input[name=&quot;genTimetableWeekRadio&quot;]:checked')?.value||'សប្ដាហ៍ទី១-៣'; closeStmsModal(); generateStandardTimetableTemplate('${escapeHtml(targetClass)}', 'ឆមាសទី ១', w)" style="width:100%; height:40px; font-size:0.84rem; background:linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); border:none; color:#fff; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
+              <button type="button" class="btn btn-primary" onclick="const w=document.querySelector('input[name=&quot;genTimetableWeekRadio&quot;]:checked')?.value||'សប្ដាហ៍ទី១-៣'; const cls=document.getElementById('genTimetableClassSelect')?.value||'${escTimetableJsArg(targetClass)}'; closeStmsModal(); generateStandardTimetableTemplate(cls, 'ឆមាសទី ១', w)" style="width:100%; height:40px; font-size:0.84rem; background:linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); border:none; color:#fff; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
                 <i class="fas fa-magic"></i> បង្កើតគំរូ ឆមាសទី ១ (អនឡាញ + ផ្ទាល់)
               </button>
             </div>
@@ -6172,7 +6297,7 @@ function openSelectTimetableSemesterModal(className, selectedWeek = null) {
                   <li><strong>COM-108:</strong> បច្ចេកវិទ្យាព័ត៌មានវិទ្យា និងសារគមនាគមន៍</li>
                 </ul>
               </div>
-              <button type="button" class="btn btn-primary" onclick="const w=document.querySelector('input[name=&quot;genTimetableWeekRadio&quot;]:checked')?.value||'សប្ដាហ៍ទី១-៣'; closeStmsModal(); generateStandardTimetableTemplate('${escapeHtml(targetClass)}', 'ឆមាសទី ២', w)" style="width:100%; height:40px; font-size:0.84rem; background:linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); border:none; color:#fff; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
+              <button type="button" class="btn btn-primary" onclick="const w=document.querySelector('input[name=&quot;genTimetableWeekRadio&quot;]:checked')?.value||'សប្ដាហ៍ទី១-៣'; const cls=document.getElementById('genTimetableClassSelect')?.value||'${escTimetableJsArg(targetClass)}'; closeStmsModal(); generateStandardTimetableTemplate(cls, 'ឆមាសទី ២', w)" style="width:100%; height:40px; font-size:0.84rem; background:linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); border:none; color:#fff; font-weight:700; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
                 <i class="fas fa-magic"></i> បង្កើតគំរូ ឆមាសទី ២ ឥឡូវនេះ
               </button>
             </div>
@@ -6690,7 +6815,7 @@ function submitExecuteResetTimetable() {
   const adminModal = document.getElementById('adminTimetableModal');
   if (adminModal) {
     openAdminTimetableModal(
-      targetClass !== 'all' ? targetClass : currentAdminTimetableClassFilter,
+      targetClass !== 'all' ? targetClass : (currentModalAdminTimetableClass || currentAdminTimetableClassFilter),
       targetSemester !== 'all' ? targetSemester : currentAdminTimetableSemesterFilter,
       currentAdminTimetableDeliveryModeFilter,
       targetWeek !== 'all' ? targetWeek : currentAdminTimetableWeekFilter
@@ -7100,83 +7225,88 @@ function submitSaveTimetableSlot() {
 }
 
 function printAdminClassTimetable(className, selectedWeek = null) {
-  const classes = getAllSystemClasses();
-  const availableClasses = classes.length > 0 ? classes : DEFAULT_SYSTEM_CLASSES;
-  const targetClass = (!className || className === 'all') ? (currentAdminTimetableClassFilter !== 'all' ? currentAdminTimetableClassFilter : availableClasses[0]) : className;
+  const availableClasses = getAvailableTimetableClasses();
+  const requestedClass = className || currentAdminTimetableClassFilter || availableClasses[0];
+  const classesToPrint = requestedClass === 'all' ? availableClasses : [requestedClass];
   const targetSem = currentAdminTimetableSemesterFilter || 'ឆមាសទី ១';
   const targetWeek = selectedWeek ? normalizeWeekCycleValue(selectedWeek) : (currentAdminTimetableWeekFilter || 'សប្ដាហ៍ទី១-៣');
-  const slots = getAllTimetableSlots(targetClass, 'all', targetSem, null, targetWeek);
-  
+
   const existingSheet = document.getElementById('adminTimetablePrintSheet');
   if (existingSheet) existingSheet.remove();
 
   const sheet = document.createElement('div');
   sheet.id = 'adminTimetablePrintSheet';
   sheet.className = 'printable-timetable-sheet';
-  sheet.innerHTML = `
-    <div style="text-align:center; margin-bottom:18px;">
-      <div style="font-size:0.9rem; font-weight:700; color:#1e3a8a;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-      <div style="font-size:0.85rem; font-weight:700; color:#1e3a8a;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-      <div style="font-size:1.1rem; margin-top:4px; color:#c026d3;">&#10040; &#10040; &#10040;</div>
-      <div style="font-size:0.9rem; font-weight:800; color:#1e3a8a; margin-top:6px;">ក្រសួងអប់រំ យុវជន និងកីឡា</div>
-      <div style="font-size:0.95rem; font-weight:800; color:#1e3a8a;">សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ (KTPTTC)</div>
-      <h2 style="font-size:1.2rem; font-weight:800; color:#1e3a8a; margin:12px 0 4px 0;">កាលវិភាគបង្រៀន និងរៀនប្រចាំសប្តាហ៍</h2>
-      <div style="font-size:0.88rem; color:#334155; font-weight:700;">
-        ថ្នាក់សិក្សា៖ <u>${escapeHtml(targetClass)}</u> • ${escapeHtml(formatWeekCycleLabel(targetWeek))} • ${escapeHtml(targetSem === 'all' ? 'គ្រប់ឆមាស' : targetSem)} • ឆ្នាំសិក្សា ២០២៦-២០២៧
-      </div>
-    </div>
+  sheet.innerHTML = classesToPrint.map((cls, pageIdx) => {
+    const slots = getAllTimetableSlots(cls, 'all', targetSem, null, targetWeek);
+    const pageBreakStyle = pageIdx < classesToPrint.length - 1 ? 'page-break-after: always; break-after: page; margin-bottom: 32px;' : '';
+    return `
+      <div style="${pageBreakStyle}">
+        <div style="text-align:center; margin-bottom:18px;">
+          <div style="font-size:0.9rem; font-weight:700; color:#1e3a8a;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-size:0.85rem; font-weight:700; color:#1e3a8a;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="font-size:1.1rem; margin-top:4px; color:#c026d3;">&#10040; &#10040; &#10040;</div>
+          <div style="font-size:0.9rem; font-weight:800; color:#1e3a8a; margin-top:6px;">ក្រសួងអប់រំ យុវជន និងកីឡា</div>
+          <div style="font-size:0.95rem; font-weight:800; color:#1e3a8a;">សាលាគរុកោសល្យ និងវិក្រឹតការខេត្តក្រចេះ (KTPTTC)</div>
+          <h2 style="font-size:1.2rem; font-weight:800; color:#1e3a8a; margin:12px 0 4px 0;">កាលវិភាគបង្រៀន និងរៀនប្រចាំសប្តាហ៍</h2>
+          <div style="font-size:0.88rem; color:#334155; font-weight:700;">
+            ថ្នាក់សិក្សា៖ <u>${escapeHtml(cls)}</u> • ${escapeHtml(formatWeekCycleLabel(targetWeek))} • ${escapeHtml(targetSem === 'all' ? 'គ្រប់ឆមាស' : targetSem)} • ឆ្នាំសិក្សា ២០២៦-២០២៧
+          </div>
+        </div>
 
-    <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin-bottom:20px; border:1px solid #334155;">
-      <thead>
-        <tr style="background:#f1f5f9; border-bottom:2px solid #334155;">
-          <th style="border:1px solid #334155; padding:8px; text-align:center; width:90px;">ថ្ងៃ</th>
-          <th style="border:1px solid #334155; padding:8px; text-align:center; width:120px;">ម៉ោងសិក្សា</th>
-          ${targetWeek === 'all' ? '<th style="border:1px solid #334155; padding:8px; text-align:center; width:95px;">សប្ដាហ៍</th>' : ''}
-          <th style="border:1px solid #334155; padding:8px;">មុខវិជ្ជាគរុកោសល្យ</th>
-          <th style="border:1px solid #334155; padding:8px;">គ្រូឧទ្ទេសទទួលបន្ទុក</th>
-          <th style="border:1px solid #334155; padding:8px; text-align:center; width:100px;">បន្ទប់រៀន</th>
-          <th style="border:1px solid #334155; padding:8px; width:130px;">ផ្សេងៗ</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${TIMETABLE_DAYS.map(day => {
-          const daySlots = slots.filter(s => s.day === day || s.dayFull.includes(day));
-          if (daySlots.length === 0) {
-            return `
-              <tr>
-                <td style="border:1px solid #334155; padding:8px; font-weight:700; text-align:center; background:#f8fafc;">${day}</td>
-                <td colspan="${targetWeek === 'all' ? '6' : '5'}" style="border:1px solid #334155; padding:8px; text-align:center; color:#64748b; font-style:italic;">ស្វ័យសិក្សា / គ្មានម៉ោងបង្រៀន</td>
-              </tr>
-            `;
-          }
-          return daySlots.map((sl, idx) => `
-            <tr>
-              ${idx === 0 ? `<td rowspan="${daySlots.length}" style="border:1px solid #334155; padding:8px; font-weight:800; text-align:center; background:#f8fafc; vertical-align:middle;">${day}</td>` : ''}
-              <td style="border:1px solid #334155; padding:8px; text-align:center; font-weight:700;">${sl.period}</td>
-              ${targetWeek === 'all' ? `<td style="border:1px solid #334155; padding:8px; text-align:center; font-weight:700;">${escapeHtml(getSlotWeekCycle(sl))}</td>` : ''}
-              <td style="border:1px solid #334155; padding:8px; font-weight:700; color:#1e3a8a;">${escapeHtml(sl.subject)} ${sl.subjectCode ? `<span style="font-size:0.75rem; color:#64748b;">(${sl.subjectCode})</span>` : ''}</td>
-              <td style="border:1px solid #334155; padding:8px;">${escapeHtml(sl.trainer)}</td>
-              <td style="border:1px solid #334155; padding:8px; text-align:center;">${escapeHtml(sl.room)}</td>
-              <td style="border:1px solid #334155; padding:8px; font-size:0.75rem;">${escapeHtml(sl.notes || '')}</td>
+        <table style="width:100%; border-collapse:collapse; font-size:0.82rem; margin-bottom:20px; border:1px solid #334155;">
+          <thead>
+            <tr style="background:#f1f5f9; border-bottom:2px solid #334155;">
+              <th style="border:1px solid #334155; padding:8px; text-align:center; width:90px;">ថ្ងៃ</th>
+              <th style="border:1px solid #334155; padding:8px; text-align:center; width:120px;">ម៉ោងសិក្សា</th>
+              ${targetWeek === 'all' ? '<th style="border:1px solid #334155; padding:8px; text-align:center; width:95px;">សប្ដាហ៍</th>' : ''}
+              <th style="border:1px solid #334155; padding:8px;">មុខវិជ្ជាគរុកោសល្យ</th>
+              <th style="border:1px solid #334155; padding:8px;">គ្រូឧទ្ទេសទទួលបន្ទុក</th>
+              <th style="border:1px solid #334155; padding:8px; text-align:center; width:100px;">បន្ទប់រៀន</th>
+              <th style="border:1px solid #334155; padding:8px; width:130px;">ផ្សេងៗ</th>
             </tr>
-          `).join('');
-        }).join('')}
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            ${TIMETABLE_DAYS.map(day => {
+              const daySlots = slots.filter(s => s.day === day || s.dayFull.includes(day));
+              if (daySlots.length === 0) {
+                return `
+                  <tr>
+                    <td style="border:1px solid #334155; padding:8px; font-weight:700; text-align:center; background:#f8fafc;">${day}</td>
+                    <td colspan="${targetWeek === 'all' ? '6' : '5'}" style="border:1px solid #334155; padding:8px; text-align:center; color:#64748b; font-style:italic;">ស្វ័យសិក្សា / គ្មានម៉ោងបង្រៀន</td>
+                  </tr>
+                `;
+              }
+              return daySlots.map((sl, idx) => `
+                <tr>
+                  ${idx === 0 ? `<td rowspan="${daySlots.length}" style="border:1px solid #334155; padding:8px; font-weight:800; text-align:center; background:#f8fafc; vertical-align:middle;">${day}</td>` : ''}
+                  <td style="border:1px solid #334155; padding:8px; text-align:center; font-weight:700;">${sl.period}</td>
+                  ${targetWeek === 'all' ? `<td style="border:1px solid #334155; padding:8px; text-align:center; font-weight:700;">${escapeHtml(getSlotWeekCycle(sl))}</td>` : ''}
+                  <td style="border:1px solid #334155; padding:8px; font-weight:700; color:#1e3a8a;">${escapeHtml(sl.subject)} ${sl.subjectCode ? `<span style="font-size:0.75rem; color:#64748b;">(${sl.subjectCode})</span>` : ''}</td>
+                  <td style="border:1px solid #334155; padding:8px;">${escapeHtml(sl.trainer)}</td>
+                  <td style="border:1px solid #334155; padding:8px; text-align:center;">${escapeHtml(sl.room)}</td>
+                  <td style="border:1px solid #334155; padding:8px; font-size:0.75rem;">${escapeHtml(sl.notes || '')}</td>
+                </tr>
+              `).join('');
+            }).join('')}
+          </tbody>
+        </table>
 
-    <div style="display:flex; justify-content:space-between; margin-top:25px; font-size:0.85rem; padding:0 20px;">
-      <div style="text-align:center;">
-        <div style="font-weight:700;">បានឃើញ និងអនុម័ត</div>
-        <div style="font-weight:800; margin-top:4px;">នាយកសាលា KTPTTC</div>
-        <div style="margin-top:55px; font-weight:700;">(ហត្ថលេខា និងត្រា)</div>
+        <div style="display:flex; justify-content:space-between; margin-top:25px; font-size:0.85rem; padding:0 20px;">
+          <div style="text-align:center;">
+            <div style="font-weight:700;">បានឃើញ និងអនុម័ត</div>
+            <div style="font-weight:800; margin-top:4px;">នាយកសាលា KTPTTC</div>
+            <div style="margin-top:55px; font-weight:700;">(ហត្ថលេខា និងត្រា)</div>
+          </div>
+          <div style="text-align:center;">
+            <div>ថ្ងៃទី....... ខែ....... ឆ្នាំ២០២៦</div>
+            <div style="font-weight:800; margin-top:4px;">ប្រធានផ្នែកសិក្សាធិការ</div>
+            <div style="margin-top:55px; font-weight:700;">(ហត្ថលេខា)</div>
+          </div>
+        </div>
       </div>
-      <div style="text-align:center;">
-        <div>ថ្ងៃទី....... ខែ....... ឆ្នាំ២០២៦</div>
-        <div style="font-weight:800; margin-top:4px;">ប្រធានផ្នែកសិក្សាធិការ</div>
-        <div style="margin-top:55px; font-weight:700;">(ហត្ថលេខា)</div>
-      </div>
-    </div>
-  `;
+    `;
+  }).join('');
 
   document.body.appendChild(sheet);
   showToast('កំពុងបើកផ្ទាំងបោះពុម្ពកាលវិភាគ...', 'info');
@@ -7186,18 +7316,386 @@ function printAdminClassTimetable(className, selectedWeek = null) {
   }, 350);
 }
 
+function getTimetableDaysToRender(dayFilter = 'all', modeFilter = 'all') {
+  let daysToRender = dayFilter === 'all' ? [...TIMETABLE_DAYS] : [dayFilter];
+  if (modeFilter === 'online') {
+    daysToRender = daysToRender.filter(d => ['ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ'].includes(d));
+  } else if (modeFilter === 'in-person') {
+    daysToRender = daysToRender.filter(d => ['សៅរ៍', 'អាទិត្យ'].includes(d));
+  }
+  return daysToRender;
+}
+
+function renderTimetableSlotCardHtml(slot) {
+  const theme = getSubjectTheme(slot.subjectCode);
+  const slotMode = slot.deliveryMode || getSlotDeliveryMode(slot);
+  const slotModeBadge = slotMode === 'online'
+    ? `<span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.62rem; font-weight:700; padding:1px 5px; border-radius:4px; white-space:nowrap;"><i class="fas fa-globe"></i> អនឡាញ</span>`
+    : `<span style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.62rem; font-weight:700; padding:1px 5px; border-radius:4px; white-space:nowrap;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
+  const shiftLabel = getPeriodShift(slot.period);
+
+  return `
+    <div class="timetable-slot-card" style="border-left-color:${theme.color};">
+      <div class="timetable-slot-period">
+        <span><i class="far fa-clock"></i> ${escapeHtml(slot.period)}</span>
+        <div style="display:flex; gap:3px; align-items:center;">
+          ${slotModeBadge}
+          <span class="badge badge-published" style="font-size:0.65rem; padding:1px 5px;">${escapeHtml(slot.room)}</span>
+        </div>
+      </div>
+      <div class="timetable-slot-subject" title="${escapeHtml(slot.subject)}">
+        <span style="background:${theme.bg}; color:${theme.color}; border:1px solid ${theme.border}; font-size:0.68rem; font-weight:700; padding:1px 5px; border-radius:4px; margin-right:3px;">
+          ${escapeHtml(slot.subjectCode || 'MOEYS')}
+        </span>
+        ${escapeHtml(slot.subject)}
+      </div>
+      <div class="timetable-slot-teacher">
+        <i class="fas fa-chalkboard-teacher" style="color:${theme.color}; font-size:0.72rem;"></i>
+        <span>${escapeHtml(slot.trainer)}</span>
+      </div>
+      <div class="timetable-slot-footer">
+        <div style="display:flex; align-items:center; gap:4px;">
+          <span style="color:#64748b; font-size:0.68rem;">${shiftLabel}</span>
+          ${renderWeekCycleBadgeHtml(slot.weekCycle, true)}
+        </div>
+        <div style="display:flex; gap:3px;">
+          <button type="button" onclick="openAdminEditTimetableSlotModal('${escTimetableJsArg(slot.id)}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:4px; padding:1px 5px; cursor:pointer; font-size:0.68rem;" title="កែប្រែ">
+            <i class="fas fa-edit"></i>
+          </button>
+          <button type="button" onclick="deleteTimetableSlot('${escTimetableJsArg(slot.id)}')" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:4px; padding:1px 5px; cursor:pointer; font-size:0.68rem;" title="លុប">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSingleClassTimetableMatrixHtml(targetClass, classSlots, daysToRender, addWeekArg, opts = {}) {
+  const showAllEmptyPeriods = opts.showAllEmptyPeriods !== false;
+  const isGroupedAll = Boolean(opts.isGroupedAll);
+  const weekLabel = formatWeekCycleLabel(currentAdminTimetableWeekFilter);
+  const semLabel = currentAdminTimetableSemesterFilter === 'all' ? 'គ្រប់ឆមាស' : currentAdminTimetableSemesterFilter;
+  const jsCls = escTimetableJsArg(targetClass);
+  const jsSem = escTimetableJsArg(currentAdminTimetableSemesterFilter);
+  const jsWk = escTimetableJsArg(currentAdminTimetableWeekFilter);
+  const jsAddWk = escTimetableJsArg(addWeekArg);
+
+  const todayIndex = new Date().getDay();
+  const dayIndexMap = { 'ចន្ទ': 1, 'អង្គារ': 2, 'ពុធ': 3, 'ព្រហស្បតិ៍': 4, 'សុក្រ': 5, 'សៅរ៍': 6, 'អាទិត្យ': 0 };
+
+  const headerHtml = `
+    <div class="class-timetable-header">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span style="width:28px; height:28px; border-radius:7px; background:#eff6ff; color:#1d4ed8; display:inline-flex; align-items:center; justify-content:center; font-size:0.85rem;">
+          <i class="fas fa-school"></i>
+        </span>
+        <strong style="color:#1e3a8a; font-size:0.92rem;">${escapeHtml(targetClass)}</strong>
+        <span class="tt-class-count-badge ${classSlots.length > 0 ? 'has-slots' : ''}" style="font-size:0.74rem; padding:2px 9px;">
+          ${classSlots.length} ម៉ោង
+        </span>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" onclick="openAdminAddTimetableSlotModal('${jsCls}', '', '', null, '${jsAddWk}')" style="height:28px; padding:0 10px; font-size:0.74rem; color:#047857; border-color:#a7f3d0; background:#ecfdf5; font-weight:700;">
+          <i class="fas fa-plus"></i> បន្ថែមម៉ោង
+        </button>
+        <button type="button" class="btn btn-outline" onclick="confirmGenerateStandardTimetable('${jsCls}')" style="height:28px; padding:0 10px; font-size:0.74rem; color:#1d4ed8; border-color:#bfdbfe; background:#eff6ff; font-weight:700;">
+          <i class="fas fa-magic"></i> គំរូស្វ័យប្រវត្តិ
+        </button>
+        <button type="button" class="btn btn-outline" onclick="openResetTimetableModal('${jsCls}', '${jsSem}', '${jsWk}')" style="height:28px; padding:0 10px; font-size:0.74rem; color:#e11d48; border-color:#fecdd3; background:#fff1f2; font-weight:700;">
+          <i class="fas fa-rotate-left"></i> Reset
+        </button>
+        <button type="button" class="btn btn-outline" onclick="printAdminClassTimetable('${jsCls}', '${jsWk}')" style="height:28px; padding:0 10px; font-size:0.74rem;">
+          <i class="fas fa-print"></i> បោះពុម្ព
+        </button>
+        ${isGroupedAll ? `
+          <button type="button" class="btn btn-primary" onclick="handleAdminTimetableClassChange('${jsCls}')" style="height:28px; padding:0 10px; font-size:0.74rem;">
+            <i class="fas fa-eye"></i> មើលតែថ្នាក់នេះ
+          </button>
+        ` : ''}
+      </div>
+    </div>
+  `;
+
+  if (isGroupedAll && classSlots.length === 0) {
+    return `
+      <div class="class-timetable-block" data-class-name="${escapeHtml(targetClass)}">
+        ${headerHtml}
+        <div class="class-timetable-empty-bar">
+          <span>
+            <i class="fas fa-info-circle" style="color:#64748b;"></i>
+            មិនទាន់មានម៉ោងបង្រៀនសម្រាប់ថ្នាក់ <strong>«${escapeHtml(targetClass)}»</strong> (${escapeHtml(weekLabel)} • ${escapeHtml(semLabel)}) នៅឡើយទេ
+          </span>
+          <button type="button" class="btn btn-outline" onclick="handleAdminTimetableClassChange('${jsCls}')" style="height:26px; padding:0 10px; font-size:0.72rem;">
+            បើកក្រឡាម៉ោងពេញ &rarr;
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  const gridHtml = `
+    <div style="padding:14px; overflow-x:auto;">
+      ${!isGroupedAll && classSlots.length === 0 ? `
+        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:12px 16px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div style="font-size:0.82rem; color:#166534; display:flex; align-items:center; gap:8px;">
+            <i class="fas fa-info-circle" style="font-size:1.1rem; color:#15803d;"></i>
+            <span>ថ្នាក់ <strong>«${escapeHtml(targetClass)}»</strong> មិនទាន់មានកាលវិភាគសម្រាប់ <strong>${escapeHtml(weekLabel)}</strong> (${escapeHtml(semLabel)}) នៅឡើយទេ។ សូមចុចលើ <strong>«+ ដាក់ម៉ោង»</strong> ក្នុងក្រឡានីមួយៗ ឬបង្កើតគំរូតាមឆមាស។</span>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="confirmGenerateStandardTimetable('${jsCls}')" style="font-size:0.78rem; height:30px; background:#059669; border-color:#059669;">
+            <i class="fas fa-magic"></i> បង្កើតកាលវិភាគតាមឆមាស
+          </button>
+        </div>
+      ` : ''}
+
+      <div class="timetable-matrix-grid">
+        ${daysToRender.map(day => {
+          const isToday = dayIndexMap[day] === todayIndex;
+          const isOnlineDay = ['ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ'].includes(day);
+          const dayModeBadge = isOnlineDay
+            ? `<span style="font-size:0.62rem; background:#dbeafe; color:#1d4ed8; padding:1px 6px; border-radius:10px; font-weight:700; display:inline-flex; align-items:center; gap:3px; white-space:nowrap; flex-shrink:0;"><i class="fas fa-globe"></i> អនឡាញ</span>`
+            : `<span style="font-size:0.62rem; background:#dcfce7; color:#15803d; padding:1px 6px; border-radius:10px; font-weight:700; display:inline-flex; align-items:center; gap:3px; white-space:nowrap; flex-shrink:0;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
+          const daySlots = classSlots.filter(s => s.day === day || (s.dayFull && s.dayFull.includes(day)));
+          const cardsToRender = [];
+
+          daySlots.forEach(slot => {
+            const r = parsePeriodRange(slot.period);
+            cardsToRender.push({
+              sortKey: r ? r.startMin : 9999,
+              html: renderTimetableSlotCardHtml(slot)
+            });
+          });
+
+          if (showAllEmptyPeriods) {
+            STANDARD_PERIODS.forEach(p => {
+              const pRange = parsePeriodRange(p.time);
+              const isCovered = daySlots.some(s => periodsOverlap(s.period, p.time));
+              if (!isCovered) {
+                cardsToRender.push({
+                  sortKey: pRange ? pRange.startMin : 9999,
+                  html: `
+                    <div class="timetable-slot-empty" onclick="openAdminAddTimetableSlotModal('${jsCls}', '${day}', '${p.time}', null, '${jsAddWk}')" title="ចុចដើម្បីដាក់ម៉ោងបង្រៀន">
+                      <span style="font-weight:700; color:#64748b; font-size:0.68rem; margin-bottom:2px;">${p.time}</span>
+                      <span><i class="fas fa-plus-circle" style="color:#3b82f6;"></i> ដាក់ម៉ោង (${p.shift})</span>
+                    </div>
+                  `
+                });
+              }
+            });
+          }
+
+          cardsToRender.sort((a, b) => a.sortKey - b.sortKey);
+
+          return `
+            <div class="timetable-day-column">
+              <div class="timetable-day-header ${isToday ? 'today' : ''}">
+                <div style="display:flex; align-items:center; gap:5px; white-space:nowrap;">
+                  <span>${day}</span>
+                  ${dayModeBadge}
+                </div>
+                <span style="font-size:0.7rem; font-weight:600; opacity:0.92; white-space:nowrap;">
+                  ${isToday ? 'ថ្ងៃនេះ • ' : ''}(${daySlots.length} ម៉ោង)
+                </span>
+              </div>
+              <div class="timetable-day-body">
+                ${cardsToRender.map(c => c.html).join('')}
+                ${!showAllEmptyPeriods ? `
+                  <button type="button" class="timetable-day-add-btn" onclick="openAdminAddTimetableSlotModal('${jsCls}', '${day}', '', null, '${jsAddWk}')">
+                    <i class="fas fa-plus-circle"></i> ដាក់ម៉ោង
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  return `
+    <div class="class-timetable-block" data-class-name="${escapeHtml(targetClass)}">
+      ${headerHtml}
+      ${gridHtml}
+    </div>
+  `;
+}
+
+function renderClassTimetableTableHtml(targetClass, classSlots, daysToIterate, opts = {}) {
+  const roleMode = opts.roleMode || 'trainee'; // 'admin' | 'teacher' | 'trainee'
+  const editable = roleMode === 'admin';
+  const showNotesCol = roleMode === 'admin';
+  const colSpanCount = roleMode === 'admin' ? 9 : 7;
+  const modalAddWeekArg = opts.modalAddWeekArg || 'សប្ដាហ៍ទី១-៣';
+  const jsCls = escTimetableJsArg(targetClass);
+  const jsAddWk = escTimetableJsArg(modalAddWeekArg);
+  const weekLabel = formatWeekCycleLabel(opts.activeWeek || modalAddWeekArg);
+  const semLabel = (opts.activeSemester && opts.activeSemester !== 'all') ? opts.activeSemester : 'គ្រប់ឆមាស';
+
+  let rowsHtml = '';
+  if (classSlots.length === 0) {
+    if (editable) {
+      rowsHtml = `
+        <tr>
+          <td colspan="${colSpanCount}" style="text-align:center; padding:28px 18px; color:#94a3b8;">
+            <i class="fas fa-calendar-times" style="font-size:1.8rem; color:#cbd5e1; margin-bottom:6px; display:block;"></i>
+            <div style="font-size:0.92rem; font-weight:700; color:#1e3a8a; margin-bottom:4px;">មិនទាន់មានកាលវិភាគបង្រៀនសម្រាប់ «${escapeHtml(targetClass)}» (${escapeHtml(weekLabel)} • ${escapeHtml(semLabel)}) នៅឡើយទេ</div>
+            <div style="margin-top:10px; display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="confirmGenerateStandardTimetable('${jsCls}', null, '${jsAddWk}')" style="font-size:0.78rem; height:30px;"><i class="fas fa-magic"></i> បង្កើតគំរូតាមឆមាស</button>
+              <button type="button" class="btn btn-outline" onclick="openAdminAddTimetableSlotModal('${jsCls}', '', '', null, '${jsAddWk}')" style="font-size:0.78rem; height:30px;"><i class="fas fa-plus"></i> បន្ថែមម៉ោងដំបូង</button>
+            </div>
+          </td>
+        </tr>
+      `;
+    } else {
+      rowsHtml = `
+        <tr>
+          <td colspan="${colSpanCount}" style="text-align:center; padding:26px; color:#94a3b8;">
+            <i class="fas fa-calendar-times" style="font-size:1.6rem; color:#cbd5e1; margin-bottom:6px; display:block;"></i>
+            ${escapeHtml(opts.emptyMessage || `មិនទាន់មានកាលវិភាគសម្រាប់ថ្នាក់ «${targetClass}» (${weekLabel}) នៅឡើយទេ`)}
+          </td>
+        </tr>
+      `;
+    }
+  } else if (editable) {
+    rowsHtml = daysToIterate.map(day => {
+      const daySlots = classSlots.filter(s => s.day === day || (s.dayFull && s.dayFull.includes(day)));
+      if (daySlots.length === 0) {
+        return `
+          <tr style="border-bottom:1px solid #f1f5f9; background:#fafafa;">
+            <td style="padding:10px; text-align:center; font-weight:700; background:#f8fafc;">${day}</td>
+            <td colspan="7" style="padding:10px; text-align:center; color:#94a3b8; font-size:0.8rem;">គ្មានម៉ោងសិក្សា / ស្វ័យសិក្សា</td>
+            <td style="padding:10px; text-align:center;">
+              <button type="button" class="btn btn-outline" style="height:26px; font-size:0.72rem; padding:0 8px;" onclick="openAdminAddTimetableSlotModal('${jsCls}', '${day}', '', null, '${jsAddWk}')" title="បន្ថែមម៉ោង"><i class="fas fa-plus"></i></button>
+            </td>
+          </tr>
+        `;
+      }
+      return daySlots.map((sl, idx) => {
+        const theme = getSubjectTheme(sl.subjectCode);
+        const slotMode = sl.deliveryMode || getSlotDeliveryMode(sl);
+        const modeBadge = slotMode === 'online'
+          ? `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.72rem; font-weight:700;"><i class="fas fa-globe"></i> អនឡាញ</span>`
+          : `<span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.72rem; font-weight:700;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
+        return `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            ${idx === 0 ? `<td rowspan="${daySlots.length}" style="padding:10px; text-align:center; font-weight:800; background:#f8fafc; color:#1e3a8a; vertical-align:middle; border-right:1px solid #e2e8f0;">${day}</td>` : ''}
+            <td style="padding:10px; text-align:center; font-weight:700; font-size:0.82rem;">${escapeHtml(sl.period)}</td>
+            <td style="padding:10px; text-align:center;">${renderWeekCycleBadgeHtml(sl.weekCycle, true)}</td>
+            <td style="padding:10px; text-align:center;">${modeBadge}</td>
+            <td style="padding:10px;">
+              <div style="display:flex; align-items:center; gap:6px;">
+                <span style="background:${theme.bg}; color:${theme.color}; border:1px solid ${theme.border}; font-size:0.72rem; font-weight:700; padding:2px 6px; border-radius:4px;">${escapeHtml(sl.subjectCode || 'MOEYS')}</span>
+                <strong style="color:#1e3a8a; font-size:0.85rem;">${escapeHtml(sl.subject)}</strong>
+              </div>
+            </td>
+            <td style="padding:10px; font-weight:600; color:#334155;">
+              <i class="fas fa-chalkboard-teacher" style="color:#2563eb; margin-right:4px;"></i>${escapeHtml(sl.trainer)}
+            </td>
+            <td style="padding:10px; text-align:center;">
+              <span class="badge badge-published" style="font-size:0.74rem;">${escapeHtml(sl.room)}</span>
+            </td>
+            <td style="padding:10px; font-size:0.76rem; color:#64748b;">${escapeHtml(sl.notes || '-')}</td>
+            <td style="padding:10px; text-align:center;">
+              <div style="display:flex; gap:4px; justify-content:center;">
+                <button type="button" class="roster-action-btn btn-edit-roster" onclick="openAdminEditTimetableSlotModal('${escTimetableJsArg(sl.id)}')" title="កែប្រែ"><i class="fas fa-edit"></i></button>
+                <button type="button" class="roster-action-btn btn-delete-roster" onclick="deleteTimetableSlot('${escTimetableJsArg(sl.id)}')" title="លុប"><i class="fas fa-trash"></i></button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }).join('');
+  } else {
+    rowsHtml = classSlots.map(sl => {
+      const slotMode = sl.deliveryMode || getSlotDeliveryMode(sl);
+      const modeBadge = slotMode === 'online'
+        ? `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.72rem; font-weight:700;"><i class="fas fa-globe"></i> អនឡាញ</span>`
+        : `<span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.72rem; font-weight:700;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
+      const secondCol = roleMode === 'teacher'
+        ? `<span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700;">${escapeHtml(sl.className)}</span>`
+        : escapeHtml(sl.trainer);
+      return `
+        <tr>
+          <td style="text-align:center; font-weight:700; background:#f8fafc;">${escapeHtml(sl.day)}</td>
+          <td style="text-align:center; font-weight:700;">${escapeHtml(sl.period)}</td>
+          <td style="text-align:center;">${renderWeekCycleBadgeHtml(sl.weekCycle, true)}</td>
+          <td style="text-align:center;">${modeBadge}</td>
+          <td><strong style="color:#1e3a8a;">${escapeHtml(sl.subject)}</strong></td>
+          <td>${secondCol}</td>
+          <td style="text-align:center;"><span class="badge badge-published">${escapeHtml(sl.room)}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  return `
+    <div class="class-timetable-block" style="margin-bottom:14px;">
+      ${opts.showHeader !== false ? `
+        <div class="class-timetable-header">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="width:26px; height:26px; border-radius:6px; background:#eff6ff; color:#1d4ed8; display:inline-flex; align-items:center; justify-content:center; font-size:0.8rem;">
+              <i class="fas fa-school"></i>
+            </span>
+            <strong style="color:#1e3a8a; font-size:0.9rem;">ថ្នាក់៖ ${escapeHtml(targetClass)}</strong>
+            <span class="tt-class-count-badge ${classSlots.length > 0 ? 'has-slots' : ''}" style="font-size:0.72rem; padding:2px 8px;">${classSlots.length} ម៉ោង</span>
+          </div>
+          ${opts.headerActionsHtml || ''}
+        </div>
+      ` : ''}
+      <div class="data-table-responsive" style="overflow-x:auto;">
+        <table class="stms-table" style="width:100%; border-collapse:collapse; font-size:0.84rem; margin:0;">
+          <thead style="background:#f1f5f9; border-bottom:2px solid #cbd5e1;">
+            <tr>
+              <th style="padding:9px; text-align:center; width:80px;">ថ្ងៃ</th>
+              <th style="padding:9px; text-align:center; width:125px;">ម៉ោងសិក្សា</th>
+              <th style="padding:9px; text-align:center; width:105px;">សប្ដាហ៍</th>
+              <th style="padding:9px; text-align:center; width:90px;">ទម្រង់</th>
+              <th style="padding:9px;">${roleMode === 'admin' ? 'មុខវិជ្ជា MoEYS' : 'មុខវិជ្ជាគរុកោសល្យ'}</th>
+              <th style="padding:9px;">${roleMode === 'teacher' ? 'ថ្នាក់រៀន' : 'គ្រូឧទ្ទេសទទួលបន្ទុក'}</th>
+              <th style="padding:9px; text-align:center; width:110px;">បន្ទប់រៀន</th>
+              ${showNotesCol ? '<th style="padding:9px; width:115px;">កំណត់សម្គាល់</th><th style="padding:9px; text-align:center; width:84px;">សកម្មភាព</th>' : ''}
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 function renderAdminTimetableSectionHtml(isStandaloneView = false) {
-  const classes = getAllSystemClasses();
-  const availableClasses = classes.length > 0 ? classes : DEFAULT_SYSTEM_CLASSES;
-  const activeClass = currentAdminTimetableClassFilter !== 'all' ? currentAdminTimetableClassFilter : availableClasses[0];
-  const allSlots = getAllTimetableSlots(currentAdminTimetableClassFilter, currentAdminTimetableDayFilter, currentAdminTimetableSemesterFilter, null, currentAdminTimetableWeekFilter);
-  const totalSlotsCount = getAllTimetableSlots(currentAdminTimetableClassFilter, 'all', currentAdminTimetableSemesterFilter, null, currentAdminTimetableWeekFilter).length;
+  const availableClasses = getAvailableTimetableClasses();
+  const isAllClasses = currentAdminTimetableClassFilter === 'all';
+  const activeClass = !isAllClasses ? currentAdminTimetableClassFilter : availableClasses[0];
+  const { counts: classCounts } = getClassTimetableSlotCounts(
+    currentAdminTimetableSemesterFilter,
+    currentAdminTimetableDeliveryModeFilter,
+    currentAdminTimetableWeekFilter,
+    currentAdminTimetableDayFilter
+  );
+  const allSlots = getAllTimetableSlots(
+    currentAdminTimetableClassFilter,
+    currentAdminTimetableDayFilter,
+    currentAdminTimetableSemesterFilter,
+    currentAdminTimetableDeliveryModeFilter,
+    currentAdminTimetableWeekFilter
+  );
+  const totalSlotsCount = allSlots.length;
   const addWeekArg = currentAdminTimetableWeekFilter === 'all' ? 'both' : currentAdminTimetableWeekFilter;
+  const daysToRender = getTimetableDaysToRender(currentAdminTimetableDayFilter, currentAdminTimetableDeliveryModeFilter);
+  const groupedClasses = isAllClasses
+    ? groupTimetableSlotsByClass(allSlots, availableClasses)
+    : [{ className: activeClass, slots: allSlots }];
 
   const dayTabs = [
     { id: 'all', label: 'ទាំងអស់' },
     ...TIMETABLE_DAYS.map(d => ({ id: d, label: d }))
   ];
+  const summaryClassLabel = isAllClasses
+    ? `បែងចែកតាមថ្នាក់ (${availableClasses.length} ថ្នាក់)`
+    : activeClass;
 
   return `
     <div class="admin-timetable-section" id="adminTimetableSection">
@@ -7212,10 +7710,10 @@ function renderAdminTimetableSectionHtml(isStandaloneView = false) {
             <div>
               <h2 style="font-size:1.15rem; font-weight:800; margin:0; color:#ffffff; display:flex; align-items:center; gap:8px;">
                 រៀបចំកាលវិភាគបង្រៀនប្រចាំស្ថាប័ន
-                <span style="font-size:0.75rem; background:#38bdf8; color:#0f172a; font-weight:700; padding:2px 8px; border-radius:12px;">Timetable Matrix</span>
+                <span style="font-size:0.75rem; background:#38bdf8; color:#0f172a; font-weight:700; padding:2px 8px; border-radius:12px;">បែងចែកតាមថ្នាក់</span>
               </h2>
               <p style="margin:3px 0 0 0; font-size:0.8rem; color:#e0f2fe;">
-                គ្រប់គ្រង និងចាត់តាំងម៉ោងបង្រៀនតាមសប្ដាហ៍ (សប្ដាហ៍ទី១-៣ និង ២-៤) ឆមាស ថ្នាក់រៀន និងគ្រូឧទ្ទេស
+                គ្រប់គ្រង និងចាត់តាំងម៉ោងបង្រៀនតាមថ្នាក់នីមួយៗ សប្ដាហ៍ (ទី១-៣ និង ២-៤) ឆមាស និងគ្រូឧទ្ទេស
               </p>
             </div>
           </div>
@@ -7225,19 +7723,19 @@ function renderAdminTimetableSectionHtml(isStandaloneView = false) {
             <!-- Class Selector -->
             <div style="display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.15); padding:4px 10px; border-radius:8px; border:1px solid rgba(255,255,255,0.25);">
               <span style="font-size:0.75rem; font-weight:700; color:#e0f2fe; white-space:nowrap;"><i class="fas fa-school"></i> ថ្នាក់រៀន៖</span>
-              <select onchange="handleAdminTimetableClassChange(this.value)" style="background:#ffffff; color:#0f172a; border:none; border-radius:6px; font-size:0.8rem; font-weight:700; height:30px; padding:0 8px; cursor:pointer;">
-                <option value="all" ${currentAdminTimetableClassFilter === 'all' ? 'selected' : ''}>ថ្នាក់ទាំងអស់ (Master View)</option>
+              <select id="adminTimetableClassSelect" onchange="handleAdminTimetableClassChange(this.value)" style="background:#ffffff; color:#0f172a; border:none; border-radius:6px; font-size:0.8rem; font-weight:700; height:30px; padding:0 8px; cursor:pointer;">
+                <option value="all" ${isAllClasses ? 'selected' : ''}>គ្រប់ថ្នាក់ — បែងចែកតាមថ្នាក់ (${availableClasses.length})</option>
                 ${availableClasses.map(c => `
-                  <option value="${escapeHtml(c)}" ${currentAdminTimetableClassFilter === c ? 'selected' : ''}>${escapeHtml(c)}</option>
+                  <option value="${escapeHtml(c)}" ${currentAdminTimetableClassFilter === c ? 'selected' : ''}>${escapeHtml(c)} (${classCounts[c] || 0})</option>
                 `).join('')}
               </select>
             </div>
 
-            <button type="button" class="btn" onclick="openAdminAddTimetableSlotModal('${escapeHtml(activeClass)}', '', '', null, '${escapeHtml(addWeekArg)}')" style="background:#10b981; color:#ffffff; border:1px solid #34d399; font-size:0.78rem; font-weight:700; height:32px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+            <button type="button" class="btn" onclick="openAdminAddTimetableSlotModal('${escTimetableJsArg(activeClass)}', '', '', null, '${escTimetableJsArg(addWeekArg)}')" style="background:#10b981; color:#ffffff; border:1px solid #34d399; font-size:0.78rem; font-weight:700; height:32px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
               <i class="fas fa-plus-circle"></i> បន្ថែមម៉ោងបង្រៀន
             </button>
 
-            <button type="button" class="btn" onclick="openAdminTimetableModal('${escapeHtml(activeClass)}', '${escapeHtml(currentAdminTimetableSemesterFilter)}', '${escapeHtml(currentAdminTimetableDeliveryModeFilter)}', '${escapeHtml(currentAdminTimetableWeekFilter)}')" style="background:rgba(255,255,255,0.2); color:#ffffff; border:1px solid rgba(255,255,255,0.4); font-size:0.78rem; font-weight:700; height:32px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+            <button type="button" class="btn" onclick="openAdminTimetableModal('${escTimetableJsArg(currentAdminTimetableClassFilter)}', '${escTimetableJsArg(currentAdminTimetableSemesterFilter)}', '${escTimetableJsArg(currentAdminTimetableDeliveryModeFilter)}', '${escTimetableJsArg(currentAdminTimetableWeekFilter)}')" style="background:rgba(255,255,255,0.2); color:#ffffff; border:1px solid rgba(255,255,255,0.4); font-size:0.78rem; font-weight:700; height:32px; padding:0 12px; border-radius:6px; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
               <i class="fas fa-expand"></i> ផ្ទាំងពេញលេញ
             </button>
           </div>
@@ -7248,8 +7746,6 @@ function renderAdminTimetableSectionHtml(isStandaloneView = false) {
           
           <!-- Left: Grouped Filter Controls -->
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            
-            <!-- Week Cycle Pill Group -->
             ${renderWeekCyclePillGroupHtml(currentAdminTimetableWeekFilter, wk => `handleAdminTimetableWeekChange('${wk}')`, 'កាលវិភាគ៖')}
 
             <!-- Semester Pill Group -->
@@ -7283,27 +7779,35 @@ function renderAdminTimetableSectionHtml(isStandaloneView = false) {
                 🏫 រៀនផ្ទាល់ (សៅរ៍-អាទិត្យ)
               </button>
             </div>
-
           </div>
 
-          <!-- Right: Action Buttons Group (Clean & Evenly Spaced) -->
+          <!-- Right: Action Buttons Group -->
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" onclick="confirmGenerateStandardTimetable('${escapeHtml(activeClass)}')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.76rem; font-weight:700; height:32px; padding:0 12px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s;" title="បង្កើតកាលវិភាគគំរូតាមឆមាស MoEYS ដោយស្វ័យប្រវត្តិ">
+            <button type="button" onclick="confirmGenerateStandardTimetable('${escTimetableJsArg(activeClass)}')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.76rem; font-weight:700; height:32px; padding:0 12px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s;" title="បង្កើតកាលវិភាគគំរូតាមឆមាស MoEYS ដោយស្វ័យប្រវត្តិ">
               <i class="fas fa-wand-magic-sparkles"></i> បង្កើតគំរូតាមឆមាស
             </button>
-            <button type="button" onclick="openResetTimetableModal('${escapeHtml(activeClass)}', '${escapeHtml(currentAdminTimetableSemesterFilter)}', '${escapeHtml(currentAdminTimetableWeekFilter)}')" style="background:#fff1f2; color:#e11d48; border:1px solid #fecdd3; font-size:0.76rem; font-weight:700; height:32px; padding:0 12px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s;" title="កំណត់កាលវិភាគឡើងវិញ (Reset កាលវិភាគ)">
+            <button type="button" onclick="openResetTimetableModal('${escTimetableJsArg(currentAdminTimetableClassFilter)}', '${escTimetableJsArg(currentAdminTimetableSemesterFilter)}', '${escTimetableJsArg(currentAdminTimetableWeekFilter)}')" style="background:#fff1f2; color:#e11d48; border:1px solid #fecdd3; font-size:0.76rem; font-weight:700; height:32px; padding:0 12px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s;" title="កំណត់កាលវិភាគឡើងវិញ (Reset កាលវិភាគ)">
               <i class="fas fa-rotate-left"></i> Reset កាលវិភាគ
             </button>
-            <button type="button" onclick="printAdminClassTimetable('${escapeHtml(activeClass)}', '${escapeHtml(currentAdminTimetableWeekFilter)}')" style="background:#ffffff; color:#334155; border:1px solid #cbd5e1; font-size:0.76rem; font-weight:600; height:32px; padding:0 11px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:all 0.15s;" title="បោះពុម្ពកាលវិភាគ">
+            <button type="button" onclick="printAdminClassTimetable('${escTimetableJsArg(currentAdminTimetableClassFilter)}', '${escTimetableJsArg(currentAdminTimetableWeekFilter)}')" style="background:#ffffff; color:#334155; border:1px solid #cbd5e1; font-size:0.76rem; font-weight:600; height:32px; padding:0 11px; border-radius:7px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; transition:all 0.15s;" title="បោះពុម្ពកាលវិភាគ">
               <i class="fas fa-print"></i> បោះពុម្ព
             </button>
           </div>
+        </div>
 
+        <!-- Filter Toolbar - Tier 1.5: Class Switcher Pill Bar -->
+        <div style="background:#f1f5f9; border-bottom:1px solid #e2e8f0; padding:8px 18px;">
+          ${renderTimetableClassPillStripHtml(
+            availableClasses,
+            currentAdminTimetableClassFilter,
+            classCounts,
+            cls => `handleAdminTimetableClassChange('${escTimetableJsArg(cls)}')`,
+            { labelText: 'ថ្នាក់រៀន៖', allLabel: `គ្រប់ថ្នាក់ (${availableClasses.length})`, totalCount: totalSlotsCount }
+          )}
         </div>
 
         <!-- Filter Toolbar - Tier 2: Dedicated Days Strip -->
         <div style="background:#ffffff; border-bottom:1px solid #e2e8f0; padding:8px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-          
           <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
             <span style="font-size:0.76rem; font-weight:800; color:#475569; margin-right:4px; display:inline-flex; align-items:center; gap:5px;">
               <i class="far fa-calendar-check" style="color:#2563eb;"></i> ថ្ងៃក្នុងសប្តាហ៍៖
@@ -7318,140 +7822,23 @@ function renderAdminTimetableSectionHtml(isStandaloneView = false) {
           <div style="font-size:0.74rem; color:#64748b; font-weight:600; display:flex; align-items:center; gap:6px;">
             <span style="background:#f1f5f9; padding:3px 10px; border-radius:12px; border:1px solid #e2e8f0; display:inline-flex; align-items:center; gap:4px;">
               <i class="fas fa-info-circle" style="color:#0284c7;"></i>
-              <span>${escapeHtml(activeClass)}</span> • 
+              <span>${escapeHtml(summaryClassLabel)}</span> • 
               <span>${escapeHtml(formatWeekCycleLabel(currentAdminTimetableWeekFilter))}</span> • 
               <span>${currentAdminTimetableSemesterFilter === 'all' ? 'គ្រប់ឆមាស' : currentAdminTimetableSemesterFilter}</span> • 
               <strong style="color:#1e3a8a;">${totalSlotsCount} ម៉ោង</strong>
             </span>
           </div>
-
         </div>
 
-        <!-- Timetable Body / Matrix Grid -->
-        <div style="padding:16px; overflow-x:auto;">
-          ${totalSlotsCount === 0 ? `
-            <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:14px 18px; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-              <div style="font-size:0.84rem; color:#166534; display:flex; align-items:center; gap:8px;">
-                <i class="fas fa-info-circle" style="font-size:1.15rem; color:#15803d;"></i>
-                <span>ថ្នាក់ <strong>«${escapeHtml(activeClass)}»</strong> មិនទាន់មានកាលវិភាគសម្រាប់ <strong>${escapeHtml(formatWeekCycleLabel(currentAdminTimetableWeekFilter))}</strong> (${escapeHtml(currentAdminTimetableSemesterFilter === 'all' ? 'គ្រប់ឆមាស' : currentAdminTimetableSemesterFilter)}) នៅឡើយទេ។ លោកអ្នកអាចចុចលើ <strong>«+ ដាក់ម៉ោង»</strong> ក្នុងក្រឡានីមួយៗ ឬបង្កើតគំរូតាមឆមាស MoEYS ដោយស្វ័យប្រវត្តិ។</span>
-              </div>
-              <button type="button" class="btn btn-primary" onclick="confirmGenerateStandardTimetable('${escapeHtml(activeClass)}')" style="font-size:0.8rem; height:32px; background:#059669; border-color:#059669;">
-                <i class="fas fa-magic"></i> បង្កើតកាលវិភាគតាមឆមាស
-              </button>
-            </div>
-          ` : ''}
-
-          <div class="timetable-matrix-grid">
-            ${(() => {
-              let daysToRender = currentAdminTimetableDayFilter === 'all' ? TIMETABLE_DAYS : [currentAdminTimetableDayFilter];
-              if (currentAdminTimetableDeliveryModeFilter === 'online') {
-                daysToRender = daysToRender.filter(d => ['ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ'].includes(d));
-              } else if (currentAdminTimetableDeliveryModeFilter === 'in-person') {
-                daysToRender = daysToRender.filter(d => ['សៅរ៍', 'អាទិត្យ'].includes(d));
-              }
-              const todayIndex = new Date().getDay(); // 0 is Sunday, 1 is Monday...
-              const dayIndexMap = { 'ចន្ទ': 1, 'អង្គារ': 2, 'ពុធ': 3, 'ព្រហស្បតិ៍': 4, 'សុក្រ': 5, 'សៅរ៍': 6, 'អាទិត្យ': 0 };
-
-              return daysToRender.map(day => {
-                const isToday = dayIndexMap[day] === todayIndex;
-                const isOnlineDay = ['ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ'].includes(day);
-                const dayModeBadge = isOnlineDay 
-                  ? `<span style="font-size:0.62rem; background:#dbeafe; color:#1d4ed8; padding:1px 6px; border-radius:10px; font-weight:700; display:inline-flex; align-items:center; gap:3px; white-space:nowrap; flex-shrink:0;"><i class="fas fa-globe"></i> អនឡាញ</span>`
-                  : `<span style="font-size:0.62rem; background:#dcfce7; color:#15803d; padding:1px 6px; border-radius:10px; font-weight:700; display:inline-flex; align-items:center; gap:3px; white-space:nowrap; flex-shrink:0;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
-                const daySlots = allSlots.filter(s => s.day === day || s.dayFull.includes(day));
-                const cardsToRender = [];
-
-                daySlots.forEach(slot => {
-                  const theme = getSubjectTheme(slot.subjectCode);
-                  const slotMode = slot.deliveryMode || getSlotDeliveryMode(slot);
-                  const slotModeBadge = slotMode === 'online'
-                    ? `<span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.62rem; font-weight:700; padding:1px 5px; border-radius:4px; white-space:nowrap;"><i class="fas fa-globe"></i> អនឡាញ</span>`
-                    : `<span style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.62rem; font-weight:700; padding:1px 5px; border-radius:4px; white-space:nowrap;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
-                  const r = parsePeriodRange(slot.period);
-                  const shiftLabel = getPeriodShift(slot.period);
-
-                  cardsToRender.push({
-                    sortKey: r ? r.startMin : 9999,
-                    html: `
-                      <div class="timetable-slot-card" style="border-left-color:${theme.color};">
-                        <div class="timetable-slot-period">
-                          <span><i class="far fa-clock"></i> ${escapeHtml(slot.period)}</span>
-                          <div style="display:flex; gap:3px; align-items:center;">
-                            ${slotModeBadge}
-                            <span class="badge badge-published" style="font-size:0.65rem; padding:1px 5px;">${escapeHtml(slot.room)}</span>
-                          </div>
-                        </div>
-                        <div class="timetable-slot-subject" title="${escapeHtml(slot.subject)}">
-                          <span style="background:${theme.bg}; color:${theme.color}; border:1px solid ${theme.border}; font-size:0.68rem; font-weight:700; padding:1px 5px; border-radius:4px; margin-right:3px;">
-                            ${slot.subjectCode || 'MOEYS'}
-                          </span>
-                          ${escapeHtml(slot.subject)}
-                        </div>
-                        <div class="timetable-slot-teacher">
-                          <i class="fas fa-chalkboard-teacher" style="color:${theme.color}; font-size:0.72rem;"></i>
-                          <span>${escapeHtml(slot.trainer)}</span>
-                        </div>
-                        ${currentAdminTimetableClassFilter === 'all' ? `
-                          <div style="font-size:0.68rem; color:#64748b; margin-bottom:2px;">
-                            <i class="fas fa-users" style="font-size:0.65rem;"></i> ${escapeHtml(slot.className)}
-                          </div>
-                        ` : ''}
-                        <div class="timetable-slot-footer">
-                          <div style="display:flex; align-items:center; gap:4px;">
-                            <span style="color:#64748b; font-size:0.68rem;">${shiftLabel}</span>
-                            ${renderWeekCycleBadgeHtml(slot.weekCycle, true)}
-                          </div>
-                          <div style="display:flex; gap:3px;">
-                            <button type="button" onclick="openAdminEditTimetableSlotModal('${slot.id}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:4px; padding:1px 5px; cursor:pointer; font-size:0.68rem;" title="កែប្រែ">
-                              <i class="fas fa-edit"></i>
-                            </button>
-                            <button type="button" onclick="deleteTimetableSlot('${slot.id}')" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:4px; padding:1px 5px; cursor:pointer; font-size:0.68rem;" title="លុប">
-                              <i class="fas fa-trash"></i>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    `
-                  });
-                });
-
-                STANDARD_PERIODS.forEach(p => {
-                  const pRange = parsePeriodRange(p.time);
-                  const isCovered = daySlots.some(s => periodsOverlap(s.period, p.time));
-                  if (!isCovered) {
-                    cardsToRender.push({
-                      sortKey: pRange ? pRange.startMin : 9999,
-                      html: `
-                        <div class="timetable-slot-empty" onclick="openAdminAddTimetableSlotModal('${escapeHtml(activeClass)}', '${day}', '${p.time}', null, '${escapeHtml(addWeekArg)}')" title="ចុចដើម្បីដាក់ម៉ោងបង្រៀន">
-                          <span style="font-weight:700; color:#64748b; font-size:0.68rem; margin-bottom:2px;">${p.time}</span>
-                          <span><i class="fas fa-plus-circle" style="color:#3b82f6;"></i> ដាក់ម៉ោង (${p.shift})</span>
-                        </div>
-                      `
-                    });
-                  }
-                });
-
-                cardsToRender.sort((a, b) => a.sortKey - b.sortKey);
-
-                return `
-                  <div class="timetable-day-column">
-                    <div class="timetable-day-header ${isToday ? 'today' : ''}">
-                      <div style="display:flex; align-items:center; gap:5px; white-space:nowrap;">
-                        <span>${day}</span>
-                        ${dayModeBadge}
-                      </div>
-                      <span style="font-size:0.7rem; font-weight:600; opacity:0.92; white-space:nowrap;">
-                        ${isToday ? 'ថ្ងៃនេះ • ' : ''}(${daySlots.length} ម៉ោង)
-                      </span>
-                    </div>
-                    <div class="timetable-day-body">
-                      ${cardsToRender.map(c => c.html).join('')}
-                    </div>
-                  </div>
-                `;
-              }).join('');
-            })()}
-          </div>
+        <!-- Timetable Body / Separated Per-Class Matrix Blocks -->
+        <div style="padding:16px; display:flex; flex-direction:column; gap:16px; background:#f8fafc;">
+          ${groupedClasses.map(group => renderSingleClassTimetableMatrixHtml(
+            group.className,
+            group.slots,
+            daysToRender,
+            addWeekArg,
+            { showAllEmptyPeriods: !isAllClasses, isGroupedAll: isAllClasses }
+          )).join('')}
         </div>
 
       </div>
@@ -8308,29 +8695,38 @@ function filterSubjectCatalog(query) {
 // --------------------------------------------------------------------------
 // 2. HUB MODAL: ថ្នាក់ & កាលវិភាគសិក្សា (CLASS & TIMETABLE)
 // --------------------------------------------------------------------------
-function openTraineeTimetableModal(selectedSemester = null, selectedMode = null, selectedWeek = null) {
+function openTraineeTimetableModal(selectedSemester = null, selectedMode = null, selectedWeek = null, selectedClass = null) {
   const activeStream = TRAINEE_STREAMS[currentStreamIndex];
   const profile = getActiveTraineeProfile();
-  const targetClass = profile.className || activeStream.cohort || 'all';
+  const availableClasses = getAvailableTimetableClasses();
+  const isAdminViewer = currentRole === 'admin';
+  const rawProfileClass = (profile && profile.className) ? String(profile.className).trim() : '';
+  const hasRealTrainees = Array.isArray(stmsData.trainees) && stmsData.trainees.length > 0;
+  const ownClass = (rawProfileClass && (availableClasses.includes(rawProfileClass) || hasRealTrainees))
+    ? rawProfileClass
+    : (availableClasses[0] || rawProfileClass || 'all');
+  const targetClass = selectedClass ? selectedClass : ownClass;
   const targetSem = selectedSemester || (activeStream && activeStream.semester ? (activeStream.semester.includes('ឆមាសទី២') ? 'ឆមាសទី ២' : 'ឆមាសទី ១') : 'ឆមាសទី ១');
   const targetMode = selectedMode || 'all';
   const targetWeek = selectedWeek ? normalizeWeekCycleValue(selectedWeek) : 'សប្ដាហ៍ទី១-៣';
-  let mySlots = getAllTimetableSlots(targetClass, 'all', targetSem, targetMode, targetWeek);
-  if (mySlots.length === 0 && targetClass !== 'all') {
-    mySlots = getAllTimetableSlots('all', 'all', targetSem, targetMode, targetWeek);
-  }
+  const mySlots = getAllTimetableSlots(targetClass, 'all', targetSem, targetMode, targetWeek);
+  const { counts: classCounts, total: totalAllSlots } = getClassTimetableSlotCounts(targetSem, targetMode, targetWeek, 'all');
+  const daysToIterate = getTimetableDaysToRender('all', targetMode);
+  const groupedSections = targetClass === 'all'
+    ? groupTimetableSlotsByClass(mySlots, availableClasses)
+    : [{ className: targetClass, slots: mySlots }];
 
   let modalHtml = `
     <div class="stms-modal-backdrop" id="traineeTimetableModalBackdrop" onclick="if(event.target===this) closeStmsModal()">
-      <div class="stms-modal-dialog" style="max-width:920px;">
+      <div class="stms-modal-dialog" style="max-width:960px;">
         <div class="stms-modal-header" style="background:linear-gradient(135deg, #0369a1 0%, #0284c7 100%); color:#ffffff;">
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="width:40px; height:40px; border-radius:10px; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
               <i class="fas fa-calendar-alt"></i>
             </div>
             <div>
-              <h3 style="color:#ffffff; font-size:1.15rem; margin:0;">កាលវិភាគសិក្សាប្រចាំសប្តាហ៍</h3>
-              <p style="color:#e0f2fe; font-size:0.82rem; margin:2px 0 0 0;">${escapeHtml(profile.nameKh)} • ${escapeHtml(targetClass !== 'all' ? targetClass : activeStream.label)} • ${escapeHtml(formatWeekCycleLabel(targetWeek))} • ${escapeHtml(targetSem === 'all' ? 'គ្រប់ឆមាស' : targetSem)}</p>
+              <h3 style="color:#ffffff; font-size:1.15rem; margin:0;">កាលវិភាគសិក្សាប្រចាំសប្តាហ៍តាមថ្នាក់</h3>
+              <p style="color:#e0f2fe; font-size:0.82rem; margin:2px 0 0 0;">${escapeHtml(profile.nameKh)} • ${escapeHtml(targetClass === 'all' ? `គ្រប់ថ្នាក់ (${availableClasses.length} ថ្នាក់)` : targetClass)} • ${escapeHtml(formatWeekCycleLabel(targetWeek))} • ${escapeHtml(targetSem === 'all' ? 'គ្រប់ឆមាស' : targetSem)}</p>
             </div>
           </div>
           <button class="modal-close-icon" onclick="closeStmsModal()" style="color:#ffffff;">&times;</button>
@@ -8338,31 +8734,31 @@ function openTraineeTimetableModal(selectedSemester = null, selectedMode = null,
         <div class="stms-modal-body" style="padding:22px; max-height:75vh; overflow-y:auto;">
           
           <!-- Week Cycle, Semester & Delivery Mode Filter Tabs -->
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; background:#f8fafc; padding:10px 14px; border-radius:10px; border:1px solid #e2e8f0; flex-wrap:wrap; gap:10px;">
-            ${renderWeekCyclePillGroupHtml(targetWeek, wk => `openTraineeTimetableModal('${escapeHtml(targetSem)}', '${escapeHtml(targetMode)}', '${wk}')`, 'សប្ដាហ៍៖')}
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; background:#f8fafc; padding:10px 14px; border-radius:10px; border:1px solid #e2e8f0; flex-wrap:wrap; gap:10px;">
+            ${renderWeekCyclePillGroupHtml(targetWeek, wk => `openTraineeTimetableModal('${escTimetableJsArg(targetSem)}', '${escTimetableJsArg(targetMode)}', '${wk}', '${escTimetableJsArg(targetClass)}')`, 'សប្ដាហ៍៖')}
 
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span style="font-size:0.8rem; font-weight:700; color:#1e3a8a;"><i class="fas fa-layer-group"></i> ឆមាសសិក្សា៖</span>
-              <button type="button" class="timetable-pill-tab ${targetSem === 'ឆមាសទី ១' ? 'active' : ''}" onclick="openTraineeTimetableModal('ឆមាសទី ១', '${escapeHtml(targetMode)}', '${escapeHtml(targetWeek)}')">
+              <button type="button" class="timetable-pill-tab ${targetSem === 'ឆមាសទី ១' ? 'active' : ''}" onclick="openTraineeTimetableModal('ឆមាសទី ១', '${escTimetableJsArg(targetMode)}', '${escTimetableJsArg(targetWeek)}', '${escTimetableJsArg(targetClass)}')">
                 ឆមាសទី ១
               </button>
-              <button type="button" class="timetable-pill-tab ${targetSem === 'ឆមាសទី ២' ? 'active' : ''}" onclick="openTraineeTimetableModal('ឆមាសទី ២', '${escapeHtml(targetMode)}', '${escapeHtml(targetWeek)}')">
+              <button type="button" class="timetable-pill-tab ${targetSem === 'ឆមាសទី ២' ? 'active' : ''}" onclick="openTraineeTimetableModal('ឆមាសទី ២', '${escTimetableJsArg(targetMode)}', '${escTimetableJsArg(targetWeek)}', '${escTimetableJsArg(targetClass)}')">
                 ឆមាសទី ២
               </button>
-              <button type="button" class="timetable-pill-tab ${targetSem === 'all' ? 'active' : ''}" onclick="openTraineeTimetableModal('all', '${escapeHtml(targetMode)}', '${escapeHtml(targetWeek)}')">
+              <button type="button" class="timetable-pill-tab ${targetSem === 'all' ? 'active' : ''}" onclick="openTraineeTimetableModal('all', '${escTimetableJsArg(targetMode)}', '${escTimetableJsArg(targetWeek)}', '${escTimetableJsArg(targetClass)}')">
                 គ្រប់ឆមាស
               </button>
             </div>
 
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span style="font-size:0.8rem; font-weight:700; color:#475569;"><i class="fas fa-satellite-dish"></i> ទម្រង់៖</span>
-              <button type="button" class="timetable-pill-tab ${targetMode === 'all' ? 'active' : ''}" onclick="openTraineeTimetableModal('${escapeHtml(targetSem)}', 'all', '${escapeHtml(targetWeek)}')">
+              <button type="button" class="timetable-pill-tab ${targetMode === 'all' ? 'active' : ''}" onclick="openTraineeTimetableModal('${escTimetableJsArg(targetSem)}', 'all', '${escTimetableJsArg(targetWeek)}', '${escTimetableJsArg(targetClass)}')">
                 ទម្រង់ទាំងអស់
               </button>
-              <button type="button" class="timetable-pill-tab ${targetMode === 'online' ? 'active' : ''}" onclick="openTraineeTimetableModal('${escapeHtml(targetSem)}', 'online', '${escapeHtml(targetWeek)}')">
+              <button type="button" class="timetable-pill-tab ${targetMode === 'online' ? 'active' : ''}" onclick="openTraineeTimetableModal('${escTimetableJsArg(targetSem)}', 'online', '${escTimetableJsArg(targetWeek)}', '${escTimetableJsArg(targetClass)}')">
                 🌐 អនឡាញ (ចន្ទ-សុក្រ)
               </button>
-              <button type="button" class="timetable-pill-tab ${targetMode === 'in-person' ? 'active' : ''}" onclick="openTraineeTimetableModal('${escapeHtml(targetSem)}', 'in-person', '${escapeHtml(targetWeek)}')">
+              <button type="button" class="timetable-pill-tab ${targetMode === 'in-person' ? 'active' : ''}" onclick="openTraineeTimetableModal('${escTimetableJsArg(targetSem)}', 'in-person', '${escTimetableJsArg(targetWeek)}', '${escTimetableJsArg(targetClass)}')">
                 🏫 រៀនផ្ទាល់ (សៅរ៍-អាទិត្យ)
               </button>
             </div>
@@ -8372,55 +8768,32 @@ function openTraineeTimetableModal(selectedSemester = null, selectedMode = null,
             </button>
           </div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; font-size:0.84rem; color:#475569;">
-            <div>
-              <span style="font-weight:700; color:#1e3a8a;">ម៉ោងសិក្សា៖</span> ពេលព្រឹក (០៧:០០ - ១១:០០) • ពេលរសៀល (១៣:០០ - ១៧:០០)
+          ${isAdminViewer ? `
+            <div style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px; margin-bottom:14px;">
+              ${renderTimetableClassPillStripHtml(
+                availableClasses,
+                targetClass,
+                classCounts,
+                cls => `openTraineeTimetableModal('${escTimetableJsArg(targetSem)}', '${escTimetableJsArg(targetMode)}', '${escTimetableJsArg(targetWeek)}', '${escTimetableJsArg(cls)}')`,
+                { labelText: 'ថ្នាក់រៀន៖', allLabel: `គ្រប់ថ្នាក់ (${availableClasses.length})`, totalCount: totalAllSlots }
+              )}
             </div>
-            <span style="font-weight:600; font-size:0.78rem; color:#0284c7;">សរុប ${mySlots.length} ម៉ោងសិក្សា</span>
+          ` : ''}
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; font-size:0.84rem; color:#475569; flex-wrap:wrap; gap:8px;">
+            <div>
+              <span style="font-weight:700; color:#1e3a8a;">ថ្នាក់សិក្សា៖</span> <strong>${escapeHtml(targetClass === 'all' ? 'គ្រប់ថ្នាក់ (បែងចែកតាមថ្នាក់)' : targetClass)}</strong> &bull;
+              <span style="font-weight:700; color:#1e3a8a;">ម៉ោងសិក្សា៖</span> ព្រឹក (០៧:០០ - ១១:០០) • រសៀល (១៣:០០ - ១៧:០០)
+            </div>
+            <span style="font-weight:700; font-size:0.8rem; color:#0284c7;">សរុប ${mySlots.length} ម៉ោងសិក្សា</span>
           </div>
 
-          <div class="data-table-responsive" style="border:1px solid var(--border-color); border-radius:10px; overflow:hidden;">
-            <table class="stms-table" style="font-size:0.85rem;">
-              <thead style="background:#f1f5f9;">
-                <tr>
-                  <th style="width:85px; text-align:center;">ថ្ងៃ</th>
-                  <th style="width:130px; text-align:center;">ម៉ោង</th>
-                  <th style="width:105px; text-align:center;">សប្ដាហ៍</th>
-                  <th style="width:90px; text-align:center;">ទម្រង់</th>
-                  <th>មុខវិជ្ជាគរុកោសល្យ</th>
-                  <th>គ្រូឧទ្ទេសទទួលបន្ទុក</th>
-                  <th style="width:110px; text-align:center;">បន្ទប់រៀន</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${mySlots.length > 0 ? mySlots.map(sl => {
-                  const slotMode = sl.deliveryMode || getSlotDeliveryMode(sl);
-                  const modeBadge = slotMode === 'online'
-                    ? `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.72rem; font-weight:700;"><i class="fas fa-globe"></i> អនឡាញ</span>`
-                    : `<span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.72rem; font-weight:700;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
-
-                  return `
-                    <tr>
-                      <td style="text-align:center; font-weight:700; background:#f8fafc;">${sl.day}</td>
-                      <td style="text-align:center; font-weight:700;">${sl.period}</td>
-                      <td style="text-align:center;">${renderWeekCycleBadgeHtml(sl.weekCycle, true)}</td>
-                      <td style="text-align:center;">${modeBadge}</td>
-                      <td><strong style="color:#1e3a8a;">${escapeHtml(sl.subject)}</strong></td>
-                      <td>${escapeHtml(sl.trainer)}</td>
-                      <td style="text-align:center;"><span class="badge badge-published">${escapeHtml(sl.room)}</span></td>
-                    </tr>
-                  `;
-                }).join('') : `
-                  <tr>
-                    <td colspan="7" style="text-align:center; padding:36px; color:#94a3b8;">
-                      <i class="fas fa-calendar-times" style="font-size:2rem; color:#cbd5e1; margin-bottom:8px; display:block;"></i>
-                      មិនទាន់មានកាលវិភាគបង្រៀនសម្រាប់ ${escapeHtml(formatWeekCycleLabel(targetWeek))} នៅឡើយទេ
-                    </td>
-                  </tr>
-                `}
-              </tbody>
-            </table>
-          </div>
+          ${groupedSections.map(g => renderClassTimetableTableHtml(g.className, g.slots, daysToIterate, {
+            roleMode: 'trainee',
+            activeWeek: targetWeek,
+            activeSemester: targetSem,
+            emptyMessage: `មិនទាន់មានកាលវិភាគបង្រៀនសម្រាប់ថ្នាក់ «${g.className}» (${formatWeekCycleLabel(targetWeek)}) នៅឡើយទេ`
+          })).join('')}
 
           <div style="margin-top:20px; display:flex; justify-content:flex-end;">
             <button class="btn btn-outline" onclick="closeStmsModal()">បិទ</button>
@@ -14241,11 +14614,18 @@ function getTrainerAssignedClasses(tr) {
     assigned.push(tr.className.trim());
   }
 
-  // 2. Check in timetables where this teacher is assigned
+  // 2. Check in timetables where this teacher is assigned (both timetable.teacher and day slots.trainer)
   if (Array.isArray(stmsData.timetables) && tr.nameKh) {
     const cleanName = tr.nameKh.replace(/^(សាស្ត្រាចារ្យ|លោកស្រី|លោក|អ្នកគ្រូ|លោកគ្រូ)\s+/, '').trim();
     stmsData.timetables.forEach(tt => {
-      if (tt && (tt.teacher === tr.nameKh || (cleanName && tt.teacher && tt.teacher.includes(cleanName))) && tt.className && !assigned.includes(tt.className)) {
+      if (!tt || !tt.className) return;
+      const matchesTt = tt.teacher === tr.nameKh || (cleanName && tt.teacher && tt.teacher.includes(cleanName));
+      const matchesSlot = (tt.days || []).some(d =>
+        (d && Array.isArray(d.slots) ? d.slots : []).some(sl =>
+          sl && sl.trainer && (sl.trainer === tr.nameKh || (cleanName && sl.trainer.includes(cleanName)) || tr.nameKh.includes(sl.trainer))
+        )
+      );
+      if ((matchesTt || matchesSlot) && !assigned.includes(tt.className)) {
         assigned.push(tt.className);
       }
     });
@@ -19046,27 +19426,61 @@ function openTeacherSubjectsModal() {
 // --------------------------------------------------------------------------
 // 10. TEACHER TIMETABLE MODAL (TEACHING SCHEDULE)
 // --------------------------------------------------------------------------
-function openTeacherTimetableModal(selectedSemester = null, selectedMode = null, selectedWeek = null) {
+function openTeacherTimetableModal(selectedSemester = null, selectedMode = null, selectedWeek = null, selectedClass = null) {
   const tr = getActiveTrainerProfile();
   const myCodes = getTrainerAssignedSubjectCodes(tr);
   const mySubjects = KTPTTC_ALL_SUBJECTS.filter(s => myCodes.includes(s.code));
   const activeSem = selectedSemester || 'all';
   const activeMode = selectedMode || 'all';
   const activeWeek = selectedWeek ? normalizeWeekCycleValue(selectedWeek) : 'សប្ដាហ៍ទី១-៣';
-  const allSlots = getAllTimetableSlots('all', 'all', activeSem, activeMode, activeWeek);
-  const mySlots = allSlots.filter(s => s.trainer && (s.trainer === tr.nameKh || s.trainer.includes(tr.nameKh) || tr.nameKh.includes(s.trainer)));
+  const allFilteredSlots = getAllTimetableSlots('all', 'all', activeSem, activeMode, activeWeek);
+  const trainerSlotsAll = allFilteredSlots.filter(s => s.trainer && (s.trainer === tr.nameKh || s.trainer.includes(tr.nameKh) || tr.nameKh.includes(s.trainer)));
+
+  const assignedCls = getTrainerAssignedClasses(tr);
+  const systemOrder = getAvailableTimetableClasses();
+  const classSet = new Set(assignedCls);
+  trainerSlotsAll.forEach(s => { if (s.className) classSet.add(s.className); });
+  const teacherClasses = Array.from(classSet).sort((a, b) => {
+    const iA = systemOrder.indexOf(a);
+    const iB = systemOrder.indexOf(b);
+    if (iA !== -1 && iB !== -1) return iA - iB;
+    if (iA !== -1) return -1;
+    if (iB !== -1) return 1;
+    return a.localeCompare(b, 'km');
+  });
+
+  const teacherClassCounts = {};
+  trainerSlotsAll.forEach(s => {
+    teacherClassCounts[s.className] = (teacherClassCounts[s.className] || 0) + 1;
+  });
+
+  const portalDefault = (typeof currentTeacherPortalClassFilter === 'string' && currentTeacherPortalClassFilter && currentTeacherPortalClassFilter !== 'all' && teacherClasses.includes(currentTeacherPortalClassFilter))
+    ? currentTeacherPortalClassFilter
+    : 'all';
+  const targetClass = selectedClass !== null ? selectedClass : portalDefault;
+  const mySlots = targetClass === 'all'
+    ? trainerSlotsAll
+    : trainerSlotsAll.filter(s => s.className === targetClass);
+  const daysToIterate = getTimetableDaysToRender('all', activeMode);
+
+  let groupedSections = targetClass === 'all'
+    ? groupTimetableSlotsByClass(mySlots, teacherClasses)
+    : [{ className: targetClass, slots: mySlots }];
+  if (targetClass === 'all' && groupedSections.length > 1) {
+    groupedSections.sort((a, b) => (a.slots.length > 0 ? 0 : 1) - (b.slots.length > 0 ? 0 : 1));
+  }
 
   let modalHtml = `
     <div class="stms-modal-backdrop" id="teacherTimetableModalBackdrop" onclick="if(event.target===this) closeStmsModal()">
-      <div class="stms-modal-dialog" style="max-width:920px;">
+      <div class="stms-modal-dialog" style="max-width:960px;">
         <div class="stms-modal-header" style="background:linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); color:#ffffff;">
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="width:40px; height:40px; border-radius:10px; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; font-size:1.25rem;">
               <i class="fas fa-calendar-alt"></i>
             </div>
             <div>
-              <h3 style="color:#ffffff; font-size:1.15rem; margin:0;">កាលវិភាគបង្រៀនប្រចាំសប្តាហ៍ (Teaching Schedule)</h3>
-              <p style="color:#dbeafe; font-size:0.82rem; margin:2px 0 0 0;">${tr.nameKh} • ${escapeHtml(formatWeekCycleLabel(activeWeek))} • ${escapeHtml(activeSem === 'all' ? 'គ្រប់ឆមាស' : activeSem)} • ឆ្នាំសិក្សា ២០២៦-២០២៧</p>
+              <h3 style="color:#ffffff; font-size:1.15rem; margin:0;">កាលវិភាគបង្រៀនប្រចាំសប្តាហ៍តាមថ្នាក់ (Teaching Schedule)</h3>
+              <p style="color:#dbeafe; font-size:0.82rem; margin:2px 0 0 0;">${escapeHtml(tr.nameKh)} • ${escapeHtml(targetClass === 'all' ? `គ្រប់ថ្នាក់ (${teacherClasses.length} ថ្នាក់)` : targetClass)} • ${escapeHtml(formatWeekCycleLabel(activeWeek))} • ${escapeHtml(activeSem === 'all' ? 'គ្រប់ឆមាស' : activeSem)}</p>
             </div>
           </div>
           <button class="modal-close-icon" onclick="closeStmsModal()" style="color:#ffffff;">&times;</button>
@@ -19074,31 +19488,31 @@ function openTeacherTimetableModal(selectedSemester = null, selectedMode = null,
         <div class="stms-modal-body" style="padding:22px; max-height:75vh; overflow-y:auto;">
           
           <!-- Week Cycle, Semester & Delivery Mode Tabs for Teacher -->
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; background:#f8fafc; padding:10px 14px; border-radius:10px; border:1px solid #e2e8f0; flex-wrap:wrap; gap:10px;">
-            ${renderWeekCyclePillGroupHtml(activeWeek, wk => `openTeacherTimetableModal('${escapeHtml(activeSem)}', '${escapeHtml(activeMode)}', '${wk}')`, 'សប្ដាហ៍៖')}
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; background:#f8fafc; padding:10px 14px; border-radius:10px; border:1px solid #e2e8f0; flex-wrap:wrap; gap:10px;">
+            ${renderWeekCyclePillGroupHtml(activeWeek, wk => `openTeacherTimetableModal('${escTimetableJsArg(activeSem)}', '${escTimetableJsArg(activeMode)}', '${wk}', '${escTimetableJsArg(targetClass)}')`, 'សប្ដាហ៍៖')}
 
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span style="font-size:0.8rem; font-weight:700; color:#1e40af;"><i class="fas fa-layer-group"></i> ឆមាសបង្រៀន៖</span>
-              <button type="button" class="timetable-pill-tab ${activeSem === 'ឆមាសទី ១' ? 'active' : ''}" onclick="openTeacherTimetableModal('ឆមាសទី ១', '${escapeHtml(activeMode)}', '${escapeHtml(activeWeek)}')">
+              <button type="button" class="timetable-pill-tab ${activeSem === 'ឆមាសទី ១' ? 'active' : ''}" onclick="openTeacherTimetableModal('ឆមាសទី ១', '${escTimetableJsArg(activeMode)}', '${escTimetableJsArg(activeWeek)}', '${escTimetableJsArg(targetClass)}')">
                 ឆមាសទី ១
               </button>
-              <button type="button" class="timetable-pill-tab ${activeSem === 'ឆមាសទី ២' ? 'active' : ''}" onclick="openTeacherTimetableModal('ឆមាសទី ២', '${escapeHtml(activeMode)}', '${escapeHtml(activeWeek)}')">
+              <button type="button" class="timetable-pill-tab ${activeSem === 'ឆមាសទី ២' ? 'active' : ''}" onclick="openTeacherTimetableModal('ឆមាសទី ២', '${escTimetableJsArg(activeMode)}', '${escTimetableJsArg(activeWeek)}', '${escTimetableJsArg(targetClass)}')">
                 ឆមាសទី ២
               </button>
-              <button type="button" class="timetable-pill-tab ${activeSem === 'all' ? 'active' : ''}" onclick="openTeacherTimetableModal('all', '${escapeHtml(activeMode)}', '${escapeHtml(activeWeek)}')">
+              <button type="button" class="timetable-pill-tab ${activeSem === 'all' ? 'active' : ''}" onclick="openTeacherTimetableModal('all', '${escTimetableJsArg(activeMode)}', '${escTimetableJsArg(activeWeek)}', '${escTimetableJsArg(targetClass)}')">
                 គ្រប់ឆមាស
               </button>
             </div>
 
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <span style="font-size:0.8rem; font-weight:700; color:#475569;"><i class="fas fa-satellite-dish"></i> ទម្រង់៖</span>
-              <button type="button" class="timetable-pill-tab ${activeMode === 'all' ? 'active' : ''}" onclick="openTeacherTimetableModal('${escapeHtml(activeSem)}', 'all', '${escapeHtml(activeWeek)}')">
+              <button type="button" class="timetable-pill-tab ${activeMode === 'all' ? 'active' : ''}" onclick="openTeacherTimetableModal('${escTimetableJsArg(activeSem)}', 'all', '${escTimetableJsArg(activeWeek)}', '${escTimetableJsArg(targetClass)}')">
                 ទម្រង់ទាំងអស់
               </button>
-              <button type="button" class="timetable-pill-tab ${activeMode === 'online' ? 'active' : ''}" onclick="openTeacherTimetableModal('${escapeHtml(activeSem)}', 'online', '${escapeHtml(activeWeek)}')">
+              <button type="button" class="timetable-pill-tab ${activeMode === 'online' ? 'active' : ''}" onclick="openTeacherTimetableModal('${escTimetableJsArg(activeSem)}', 'online', '${escTimetableJsArg(activeWeek)}', '${escTimetableJsArg(targetClass)}')">
                 🌐 អនឡាញ (ចន្ទ-សុក្រ)
               </button>
-              <button type="button" class="timetable-pill-tab ${activeMode === 'in-person' ? 'active' : ''}" onclick="openTeacherTimetableModal('${escapeHtml(activeSem)}', 'in-person', '${escapeHtml(activeWeek)}')">
+              <button type="button" class="timetable-pill-tab ${activeMode === 'in-person' ? 'active' : ''}" onclick="openTeacherTimetableModal('${escTimetableJsArg(activeSem)}', 'in-person', '${escTimetableJsArg(activeWeek)}', '${escTimetableJsArg(targetClass)}')">
                 🏫 រៀនផ្ទាល់ (សៅរ៍-អាទិត្យ)
               </button>
             </div>
@@ -19108,55 +19522,30 @@ function openTeacherTimetableModal(selectedSemester = null, selectedMode = null,
             </button>
           </div>
 
-          <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:0.83rem; color:#1e40af; display:flex; justify-content:space-between; align-items:center;">
+          <!-- Class Filter Strip for Teacher -->
+          <div style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:10px; padding:8px 12px; margin-bottom:14px;">
+            ${renderTimetableClassPillStripHtml(
+              teacherClasses,
+              targetClass,
+              teacherClassCounts,
+              cls => `openTeacherTimetableModal('${escTimetableJsArg(activeSem)}', '${escTimetableJsArg(activeMode)}', '${escTimetableJsArg(activeWeek)}', '${escTimetableJsArg(cls)}')`,
+              { labelText: 'ថ្នាក់បង្រៀន៖', allLabel: `គ្រប់ថ្នាក់ (${teacherClasses.length})`, totalCount: trainerSlotsAll.length }
+            )}
+          </div>
+
+          <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 14px; margin-bottom:14px; font-size:0.83rem; color:#1e40af; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div>
               <i class="fas fa-chalkboard-teacher"></i> មុខវិជ្ជាទទួលបន្ទុក៖ <strong>${mySubjects.map(s => s.nameKh).join(', ')}</strong> (${mySlots.length} ម៉ោងក្នុង${escapeHtml(formatWeekCycleLabel(activeWeek))})
             </div>
-            <span style="font-size:0.78rem; font-weight:600; color:#2563eb;">សរុប ${mySlots.length} ម៉ោង</span>
+            <span style="font-size:0.78rem; font-weight:700; color:#2563eb;">សរុប ${mySlots.length} ម៉ោង</span>
           </div>
 
-          <div class="data-table-responsive" style="border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;">
-            <table class="stms-table" style="font-size:0.85rem;">
-              <thead style="background:#f8fafc;">
-                <tr>
-                  <th style="width:85px; text-align:center;">ថ្ងៃសិក្សា</th>
-                  <th style="width:125px; text-align:center;">ម៉ោងបង្រៀន</th>
-                  <th style="width:105px; text-align:center;">សប្ដាហ៍</th>
-                  <th style="width:90px; text-align:center;">ទម្រង់</th>
-                  <th>មុខវិជ្ជាគរុកោសល្យ</th>
-                  <th>ថ្នាក់រៀន</th>
-                  <th style="width:110px; text-align:center;">បន្ទប់រៀន</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${mySlots.length > 0 ? mySlots.map(sl => {
-                  const slotMode = sl.deliveryMode || getSlotDeliveryMode(sl);
-                  const modeBadge = slotMode === 'online'
-                    ? `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.72rem; font-weight:700;"><i class="fas fa-globe"></i> អនឡាញ</span>`
-                    : `<span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.72rem; font-weight:700;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
-
-                  return `
-                    <tr>
-                      <td style="text-align:center; font-weight:700; background:#f8fafc;">${sl.day}</td>
-                      <td style="text-align:center; font-weight:700;">${sl.period}</td>
-                      <td style="text-align:center;">${renderWeekCycleBadgeHtml(sl.weekCycle, true)}</td>
-                      <td style="text-align:center;">${modeBadge}</td>
-                      <td><strong style="color:#1e3a8a;">${escapeHtml(sl.subject)}</strong></td>
-                      <td><span class="badge" style="background:#eff6ff; color:#1d4ed8; font-weight:700;">${escapeHtml(sl.className)}</span></td>
-                      <td style="text-align:center;"><span class="badge badge-published">${escapeHtml(sl.room)}</span></td>
-                    </tr>
-                  `;
-                }).join('') : `
-                  <tr>
-                    <td colspan="7" style="text-align:center; padding:35px; color:#94a3b8;">
-                      <i class="fas fa-calendar-times" style="font-size:2rem; color:#cbd5e1; margin-bottom:8px; display:block;"></i>
-                      មិនទាន់មានម៉ោងបង្រៀនសម្រាប់ ${escapeHtml(formatWeekCycleLabel(activeWeek))} នៅឡើយទេ
-                    </td>
-                  </tr>
-                `}
-              </tbody>
-            </table>
-          </div>
+          ${groupedSections.map(g => renderClassTimetableTableHtml(g.className, g.slots, daysToIterate, {
+            roleMode: 'teacher',
+            activeWeek: activeWeek,
+            activeSemester: activeSem,
+            emptyMessage: `មិនទាន់មានម៉ោងបង្រៀនសម្រាប់ថ្នាក់ «${g.className}» (${formatWeekCycleLabel(activeWeek)}) នៅឡើយទេ`
+          })).join('')}
 
           <div style="margin-top:20px; display:flex; justify-content:flex-end;">
             <button class="btn btn-outline" onclick="closeStmsModal()">បិទ</button>
@@ -21043,15 +21432,30 @@ window.confirmDeleteCohort = confirmDeleteCohort;
 // 6. ADMIN MODAL 4: កាលវិភាគមេ (MASTER TIMETABLE)
 // --------------------------------------------------------------------------
 function openAdminTimetableModal(selectedClass = null, selectedSemester = null, selectedMode = null, selectedWeek = null) {
+  const wasModalOpen = Boolean(typeof document !== 'undefined' && document.getElementById('adminTimetableModal'));
   closeStmsModal();
-  const classes = getAllSystemClasses();
-  const availableClasses = classes.length > 0 ? classes : DEFAULT_SYSTEM_CLASSES;
-  const targetClass = (selectedClass && selectedClass !== 'all') ? selectedClass : (currentAdminTimetableClassFilter !== 'all' ? currentAdminTimetableClassFilter : availableClasses[0]);
+  const availableClasses = getAvailableTimetableClasses();
+  const targetClass = selectedClass || (wasModalOpen && currentModalAdminTimetableClass) || currentAdminTimetableClassFilter || availableClasses[0];
+  currentModalAdminTimetableClass = targetClass;
+  const isAllClasses = targetClass === 'all';
+  const activeClassForAdd = !isAllClasses ? targetClass : availableClasses[0];
   const targetSemester = selectedSemester || currentAdminTimetableSemesterFilter || 'ឆមាសទី ១';
   const targetMode = selectedMode || currentAdminTimetableDeliveryModeFilter || 'all';
   const targetWeek = selectedWeek ? normalizeWeekCycleValue(selectedWeek) : (currentAdminTimetableWeekFilter || 'សប្ដាហ៍ទី១-៣');
   const modalAddWeekArg = targetWeek === 'all' ? 'both' : targetWeek;
   const slots = getAllTimetableSlots(targetClass, 'all', targetSemester, targetMode, targetWeek);
+  const { counts: classCounts, total: totalAllSlots } = getClassTimetableSlotCounts(targetSemester, targetMode, targetWeek, 'all');
+  const daysToIterate = getTimetableDaysToRender('all', targetMode);
+  const groupedSections = isAllClasses
+    ? groupTimetableSlotsByClass(slots, availableClasses)
+    : [{ className: targetClass, slots }];
+
+  const jsSem = escTimetableJsArg(targetSemester);
+  const jsMode = escTimetableJsArg(targetMode);
+  const jsWk = escTimetableJsArg(targetWeek);
+  const jsTgt = escTimetableJsArg(targetClass);
+  const jsActiveAdd = escTimetableJsArg(activeClassForAdd);
+  const jsAddWk = escTimetableJsArg(modalAddWeekArg);
 
   const modalHtml = `
     <div class="stms-modal-backdrop" id="adminTimetableModal" onclick="if(event.target===this) closeStmsModal()">
@@ -21059,7 +21463,7 @@ function openAdminTimetableModal(selectedClass = null, selectedSemester = null, 
         <div class="modal-header-bar" style="background:linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%); color:#ffffff; padding:16px 22px;">
           <div class="modal-header-title" style="color:#ffffff; font-size:1.15rem; display:flex; align-items:center; gap:10px;">
             <i class="fas fa-calendar-alt" style="color:#fde047;"></i>
-            <span>គ្រប់គ្រង និងរៀបចំកាលវិភាគបង្រៀនមេ (${escapeHtml(formatWeekCycleLabel(targetWeek))})</span>
+            <span>គ្រប់គ្រង និងរៀបចំកាលវិភាគបង្រៀនតាមថ្នាក់ (${escapeHtml(formatWeekCycleLabel(targetWeek))})</span>
           </div>
           <button class="modal-close-icon" onclick="closeStmsModal()" style="color:#ffffff;">&times;</button>
         </div>
@@ -21067,27 +21471,28 @@ function openAdminTimetableModal(selectedClass = null, selectedSemester = null, 
           
           <!-- Class & Semester Tabs Selector & Top Actions -->
           <div style="background:#f8fafc; padding:12px 16px; border-radius:10px; border:1px solid #e2e8f0; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <span style="font-size:0.8rem; font-weight:700; color:#1e3a8a;"><i class="fas fa-school"></i> ជ្រើសរើសថ្នាក់៖</span>
-                ${availableClasses.map(c => `
-                  <button type="button" class="btn ${c === targetClass ? 'btn-primary' : 'btn-outline'}" style="font-size:0.78rem; height:32px; padding:0 12px;" onclick="openAdminTimetableModal('${escapeHtml(c)}', '${escapeHtml(targetSemester)}', '${escapeHtml(targetMode)}', '${escapeHtml(targetWeek)}')">
-                    ${escapeHtml(c)}
-                  </button>
-                `).join('')}
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+              <div style="flex:1; min-width:280px;">
+                ${renderTimetableClassPillStripHtml(
+                  availableClasses,
+                  targetClass,
+                  classCounts,
+                  cls => `openAdminTimetableModal('${escTimetableJsArg(cls)}', '${jsSem}', '${jsMode}', '${jsWk}')`,
+                  { labelText: 'ជ្រើសរើសថ្នាក់៖', allLabel: `គ្រប់ថ្នាក់ (${availableClasses.length})`, totalCount: totalAllSlots }
+                )}
               </div>
 
               <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary" onclick="openAdminAddTimetableSlotModal('${escapeHtml(targetClass)}', '', '', null, '${escapeHtml(modalAddWeekArg)}')" style="font-size:0.8rem; height:32px; background:#10b981; border-color:#34d399;">
+                <button type="button" class="btn btn-primary" onclick="openAdminAddTimetableSlotModal('${jsActiveAdd}', '', '', null, '${jsAddWk}')" style="font-size:0.8rem; height:32px; background:#10b981; border-color:#34d399;">
                   <i class="fas fa-plus-circle"></i> បន្ថែមម៉ោងថ្មី
                 </button>
-                <button type="button" class="btn btn-outline" onclick="confirmGenerateStandardTimetable('${escapeHtml(targetClass)}', null, '${escapeHtml(modalAddWeekArg)}')" style="font-size:0.8rem; height:32px; color:#1d4ed8; border-color:#bfdbfe;">
+                <button type="button" class="btn btn-outline" onclick="confirmGenerateStandardTimetable('${jsActiveAdd}', null, '${jsAddWk}')" style="font-size:0.8rem; height:32px; color:#1d4ed8; border-color:#bfdbfe;">
                   <i class="fas fa-magic"></i> បង្កើតគំរូតាមឆមាស
                 </button>
-                <button type="button" class="btn" onclick="openResetTimetableModal('${escapeHtml(targetClass)}', '${escapeHtml(targetSemester)}', '${escapeHtml(targetWeek)}')" style="font-size:0.8rem; height:32px; background:#fff1f2; color:#e11d48; border:1px solid #fecdd3; font-weight:700; display:inline-flex; align-items:center; gap:5px;" title="កំណត់កាលវិភាគឡើងវិញ (Reset កាលវិភាគ)">
+                <button type="button" class="btn" onclick="openResetTimetableModal('${jsTgt}', '${jsSem}', '${jsWk}')" style="font-size:0.8rem; height:32px; background:#fff1f2; color:#e11d48; border:1px solid #fecdd3; font-weight:700; display:inline-flex; align-items:center; gap:5px;" title="កំណត់កាលវិភាគឡើងវិញ (Reset កាលវិភាគ)">
                   <i class="fas fa-rotate-left"></i> Reset កាលវិភាគ
                 </button>
-                <button type="button" class="btn btn-primary" onclick="printAdminClassTimetable('${escapeHtml(targetClass)}', '${escapeHtml(targetWeek)}')" style="font-size:0.8rem; height:32px;">
+                <button type="button" class="btn btn-primary" onclick="printAdminClassTimetable('${jsTgt}', '${jsWk}')" style="font-size:0.8rem; height:32px;">
                   <i class="fas fa-print"></i> បោះពុម្ព
                 </button>
               </div>
@@ -21095,20 +21500,19 @@ function openAdminTimetableModal(selectedClass = null, selectedSemester = null, 
 
             <!-- Week Cycle, Semester & Delivery Mode Tabs -->
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:10px; border-top:1px solid #e2e8f0;">
-              
-              ${renderWeekCyclePillGroupHtml(targetWeek, wk => `openAdminTimetableModal('${escapeHtml(targetClass)}', '${escapeHtml(targetSemester)}', '${escapeHtml(targetMode)}', '${wk}')`, 'សប្ដាហ៍៖')}
+              ${renderWeekCyclePillGroupHtml(targetWeek, wk => `openAdminTimetableModal('${jsTgt}', '${jsSem}', '${jsMode}', '${wk}')`, 'សប្ដាហ៍៖')}
 
               <div style="display:inline-flex; align-items:center; gap:4px; background:#ffffff; padding:3px 6px; border-radius:8px; border:1px solid #cbd5e1; box-shadow:0 1px 2px rgba(0,0,0,0.03);">
                 <span style="font-size:0.75rem; font-weight:800; color:#334155; padding:0 4px; display:inline-flex; align-items:center; gap:4px;">
                   <i class="fas fa-layer-group" style="color:#2563eb;"></i> ឆមាសសិក្សា៖
                 </span>
-                <button type="button" class="timetable-pill-tab ${targetSemester === 'ឆមាសទី ១' ? 'active' : ''}" onclick="openAdminTimetableModal('${escapeHtml(targetClass)}', 'ឆមាសទី ១', '${escapeHtml(targetMode)}', '${escapeHtml(targetWeek)}')">
+                <button type="button" class="timetable-pill-tab ${targetSemester === 'ឆមាសទី ១' ? 'active' : ''}" onclick="openAdminTimetableModal('${jsTgt}', 'ឆមាសទី ១', '${jsMode}', '${jsWk}')">
                   ឆមាសទី ១
                 </button>
-                <button type="button" class="timetable-pill-tab ${targetSemester === 'ឆមាសទី ២' ? 'active' : ''}" onclick="openAdminTimetableModal('${escapeHtml(targetClass)}', 'ឆមាសទី ២', '${escapeHtml(targetMode)}', '${escapeHtml(targetWeek)}')">
+                <button type="button" class="timetable-pill-tab ${targetSemester === 'ឆមាសទី ២' ? 'active' : ''}" onclick="openAdminTimetableModal('${jsTgt}', 'ឆមាសទី ២', '${jsMode}', '${jsWk}')">
                   ឆមាសទី ២
                 </button>
-                <button type="button" class="timetable-pill-tab ${targetSemester === 'all' ? 'active' : ''}" onclick="openAdminTimetableModal('${escapeHtml(targetClass)}', 'all', '${escapeHtml(targetMode)}', '${escapeHtml(targetWeek)}')">
+                <button type="button" class="timetable-pill-tab ${targetSemester === 'all' ? 'active' : ''}" onclick="openAdminTimetableModal('${jsTgt}', 'all', '${jsMode}', '${jsWk}')">
                   គ្រប់ឆមាស
                 </button>
               </div>
@@ -21117,116 +21521,45 @@ function openAdminTimetableModal(selectedClass = null, selectedSemester = null, 
                 <span style="font-size:0.75rem; font-weight:800; color:#334155; padding:0 4px; display:inline-flex; align-items:center; gap:4px;">
                   <i class="fas fa-satellite-dish" style="color:#0284c7;"></i> ទម្រង់៖
                 </span>
-                <button type="button" class="timetable-pill-tab ${targetMode === 'all' ? 'active' : ''}" onclick="openAdminTimetableModal('${escapeHtml(targetClass)}', '${escapeHtml(targetSemester)}', 'all', '${escapeHtml(targetWeek)}')">
+                <button type="button" class="timetable-pill-tab ${targetMode === 'all' ? 'active' : ''}" onclick="openAdminTimetableModal('${jsTgt}', '${jsSem}', 'all', '${jsWk}')">
                   ទម្រង់ទាំងអស់
                 </button>
-                <button type="button" class="timetable-pill-tab ${targetMode === 'online' ? 'active' : ''}" onclick="openAdminTimetableModal('${escapeHtml(targetClass)}', '${escapeHtml(targetSemester)}', 'online', '${escapeHtml(targetWeek)}')">
+                <button type="button" class="timetable-pill-tab ${targetMode === 'online' ? 'active' : ''}" onclick="openAdminTimetableModal('${jsTgt}', '${jsSem}', 'online', '${jsWk}')">
                   🌐 អនឡាញ (ចន្ទ-សុក្រ)
                 </button>
-                <button type="button" class="timetable-pill-tab ${targetMode === 'in-person' ? 'active' : ''}" onclick="openAdminTimetableModal('${escapeHtml(targetClass)}', '${escapeHtml(targetSemester)}', 'in-person', '${escapeHtml(targetWeek)}')">
+                <button type="button" class="timetable-pill-tab ${targetMode === 'in-person' ? 'active' : ''}" onclick="openAdminTimetableModal('${jsTgt}', '${jsSem}', 'in-person', '${jsWk}')">
                   🏫 រៀនផ្ទាល់ (សៅរ៍-អាទិត្យ)
                 </button>
               </div>
-
             </div>
           </div>
 
-          <!-- Master Timetable Table -->
-          <div class="data-table-responsive" style="border:1px solid #e2e8f0; border-radius:10px; overflow:hidden;">
-            <table class="stms-table" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
-              <thead style="background:#f1f5f9; border-bottom:2px solid #cbd5e1;">
-                <tr>
-                  <th style="padding:10px; text-align:center; width:75px;">ថ្ងៃ</th>
-                  <th style="padding:10px; text-align:center; width:125px;">ម៉ោងសិក្សា</th>
-                  <th style="padding:10px; text-align:center; width:105px;">សប្ដាហ៍</th>
-                  <th style="padding:10px; text-align:center; width:90px;">ទម្រង់</th>
-                  <th style="padding:10px;">មុខវិជ្ជា MoEYS</th>
-                  <th style="padding:10px;">សាស្ត្រាចារ្យទទួលបន្ទុក</th>
-                  <th style="padding:10px; text-align:center; width:110px;">បន្ទប់រៀន</th>
-                  <th style="padding:10px; width:120px;">កំណត់សម្គាល់</th>
-                  <th style="padding:10px; text-align:center; width:86px;">សកម្មភាព</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${(() => {
-                  if (slots.length === 0) {
-                    return `
-                      <tr>
-                        <td colspan="9" style="text-align:center; padding:45px 20px; color:#94a3b8;">
-                          <i class="fas fa-calendar-times" style="font-size:2.4rem; color:#cbd5e1; margin-bottom:10px; display:block;"></i>
-                          <div style="font-size:1rem; font-weight:700; color:#1e3a8a; margin-bottom:6px;">មិនទាន់មានកាលវិភាគបង្រៀនសម្រាប់ «${escapeHtml(targetClass)}» (${escapeHtml(formatWeekCycleLabel(targetWeek))} • ${escapeHtml(targetSemester === 'all' ? 'គ្រប់ឆមាស' : targetSemester)}) នៅឡើយទេ</div>
-                          <p style="font-size:0.82rem; color:#64748b; margin-bottom:14px;">ចុចប៊ូតុងខាងក្រោមដើម្បីបង្កើតកាលវិភាគគំរូ ឬបន្ថែមម៉ោងបង្រៀនដោយផ្ទាល់</p>
-                          <button class="btn btn-primary" onclick="confirmGenerateStandardTimetable('${escapeHtml(targetClass)}', null, '${escapeHtml(modalAddWeekArg)}')" style="font-size:0.8rem;"><i class="fas fa-magic"></i> បង្កើតកាលវិភាគតាមឆមាសស្វ័យប្រវត្តិ</button>
-                          <button class="btn btn-outline" onclick="openAdminAddTimetableSlotModal('${escapeHtml(targetClass)}', '', '', null, '${escapeHtml(modalAddWeekArg)}')" style="font-size:0.8rem; margin-left:8px;"><i class="fas fa-plus"></i> បន្ថែមម៉ោងបង្រៀនដំបូង</button>
-                        </td>
-                      </tr>
-                    `;
-                  }
-                  let daysToIterate = TIMETABLE_DAYS;
-                  if (targetMode === 'online') {
-                    daysToIterate = daysToIterate.filter(d => ['ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ'].includes(d));
-                  } else if (targetMode === 'in-person') {
-                    daysToIterate = daysToIterate.filter(d => ['សៅរ៍', 'អាទិត្យ'].includes(d));
-                  }
-
-                  return daysToIterate.map(day => {
-                    const daySlots = slots.filter(s => s.day === day || s.dayFull.includes(day));
-                    if (daySlots.length === 0) {
-                      return `
-                        <tr style="border-bottom:1px solid #f1f5f9; background:#fafafa;">
-                          <td style="padding:10px; text-align:center; font-weight:700; background:#f8fafc;">${day}</td>
-                          <td colspan="7" style="padding:10px; text-align:center; color:#94a3b8; font-size:0.8rem;">គ្មានម៉ោងសិក្សា / ស្វ័យសិក្សា</td>
-                          <td style="padding:10px; text-align:center;">
-                            <button class="btn btn-outline" style="height:26px; font-size:0.72rem; padding:0 8px;" onclick="openAdminAddTimetableSlotModal('${escapeHtml(targetClass)}', '${day}', '', null, '${escapeHtml(modalAddWeekArg)}')" title="បន្ថែមម៉ោង"><i class="fas fa-plus"></i></button>
-                          </td>
-                        </tr>
-                      `;
-                    }
-                    return daySlots.map((sl, idx) => {
-                      const theme = getSubjectTheme(sl.subjectCode);
-                      const slotMode = sl.deliveryMode || getSlotDeliveryMode(sl);
-                      const modeBadge = slotMode === 'online'
-                        ? `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.72rem; font-weight:700;"><i class="fas fa-globe"></i> អនឡាញ</span>`
-                        : `<span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.72rem; font-weight:700;"><i class="fas fa-school"></i> ផ្ទាល់</span>`;
-
-                      return `
-                        <tr style="border-bottom:1px solid #f1f5f9;">
-                          ${idx === 0 ? `<td rowspan="${daySlots.length}" style="padding:10px; text-align:center; font-weight:800; background:#f8fafc; color:#1e3a8a; vertical-align:middle; border-right:1px solid #e2e8f0;">${day}</td>` : ''}
-                          <td style="padding:10px; text-align:center; font-weight:700; font-size:0.82rem;">${sl.period}</td>
-                          <td style="padding:10px; text-align:center;">${renderWeekCycleBadgeHtml(sl.weekCycle, true)}</td>
-                          <td style="padding:10px; text-align:center;">${modeBadge}</td>
-                          <td style="padding:10px;">
-                            <div style="display:flex; align-items:center; gap:6px;">
-                              <span style="background:${theme.bg}; color:${theme.color}; border:1px solid ${theme.border}; font-size:0.72rem; font-weight:700; padding:2px 6px; border-radius:4px;">${sl.subjectCode || 'MOEYS'}</span>
-                              <strong style="color:#1e3a8a; font-size:0.85rem;">${escapeHtml(sl.subject)}</strong>
-                            </div>
-                          </td>
-                          <td style="padding:10px; font-weight:600; color:#334155;">
-                            <i class="fas fa-chalkboard-teacher" style="color:#2563eb; margin-right:4px;"></i>${escapeHtml(sl.trainer)}
-                          </td>
-                          <td style="padding:10px; text-align:center;">
-                            <span class="badge badge-published" style="font-size:0.74rem;">${escapeHtml(sl.room)}</span>
-                          </td>
-                          <td style="padding:10px; font-size:0.76rem; color:#64748b;">${escapeHtml(sl.notes || '-')}</td>
-                          <td style="padding:10px; text-align:center;">
-                            <div style="display:flex; gap:4px; justify-content:center;">
-                              <button class="roster-action-btn btn-edit-roster" onclick="openAdminEditTimetableSlotModal('${sl.id}')" title="កែប្រែ"><i class="fas fa-edit"></i></button>
-                              <button class="roster-action-btn btn-delete-roster" onclick="deleteTimetableSlot('${sl.id}')" title="លុប"><i class="fas fa-trash"></i></button>
-                            </div>
-                          </td>
-                        </tr>
-                      `;
-                    }).join('');
-                  }).join('');
-                })()}
-              </tbody>
-            </table>
-          </div>
+          <!-- Separated Per-Class Timetable Tables -->
+          ${groupedSections.map(g => {
+            const gJsCls = escTimetableJsArg(g.className);
+            const actionsHtml = `
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline" onclick="openAdminAddTimetableSlotModal('${gJsCls}', '', '', null, '${jsAddWk}')" style="height:26px; padding:0 9px; font-size:0.72rem; color:#047857; border-color:#a7f3d0; background:#ecfdf5; font-weight:700;">
+                  <i class="fas fa-plus"></i> បន្ថែមម៉ោង
+                </button>
+                <button type="button" class="btn btn-outline" onclick="printAdminClassTimetable('${gJsCls}', '${jsWk}')" style="height:26px; padding:0 9px; font-size:0.72rem;">
+                  <i class="fas fa-print"></i> បោះពុម្ពថ្នាក់នេះ
+                </button>
+              </div>
+            `;
+            return renderClassTimetableTableHtml(g.className, g.slots, daysToIterate, {
+              roleMode: 'admin',
+              modalAddWeekArg,
+              activeWeek: targetWeek,
+              activeSemester: targetSemester,
+              headerActionsHtml: actionsHtml
+            });
+          }).join('')}
 
         </div>
         <div class="modal-footer-bar" style="padding:12px 20px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
           <div style="font-size:0.8rem; color:#64748b;">
-            <i class="fas fa-info-circle" style="color:#2563eb;"></i> ទិន្នន័យកាលវិភាគនឹងផ្សារភ្ជាប់ទៅកាន់ Trainee Portal និង Teacher Dashboard ដោយស្វ័យប្រវត្តិ
+            <i class="fas fa-info-circle" style="color:#2563eb;"></i> កាលវិភាគត្រូវបានបែងចែកដាច់ដោយឡែកតាមថ្នាក់នីមួយៗ និងផ្សារភ្ជាប់ទៅកាន់ Trainee &amp; Teacher Portal
           </div>
           <button class="btn btn-outline" onclick="closeStmsModal()">បិទ</button>
         </div>
