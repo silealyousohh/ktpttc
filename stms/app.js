@@ -14095,7 +14095,7 @@ function setTeacherPortalClassFilter(className) {
 window.setTeacherPortalClassFilter = setTeacherPortalClassFilter;
 
 // Admin Modal: Assign Classes to Teacher (ចាត់តាំងថ្នាក់បង្រៀនជូនគ្រូឧទ្ទេស)
-function openAdminAssignTeacherClassesModal(trainerId) {
+function openAdminAssignTeacherClassesModal(trainerId, returnToMonitoring = false) {
   const tr = (stmsData.users || []).find(u => u.id === trainerId);
   if (!tr) {
     showToast('រកមិនឃើញគ្រូឧទ្ទេស!', 'error');
@@ -14103,9 +14103,10 @@ function openAdminAssignTeacherClassesModal(trainerId) {
   }
   const allCls = typeof getAllSystemClasses === 'function' ? getAllSystemClasses() : [];
   const currentAssigned = getTrainerAssignedClasses(tr);
+  const dismissFn = returnToMonitoring ? "openAdminTeacherMonitoringModal('manage')" : 'closeStmsModal()';
 
   const modalHtml = `
-    <div class="stms-modal-backdrop" id="assignTeacherClassesModalBackdrop" onclick="if(event.target===this) closeStmsModal()">
+    <div class="stms-modal-backdrop" id="assignTeacherClassesModalBackdrop" onclick="if(event.target===this) ${dismissFn}">
       <div class="stms-modal-dialog" style="max-width:620px;">
         <div class="stms-modal-header" style="background:linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); color:#ffffff;">
           <div style="display:flex; align-items:center; gap:12px;">
@@ -14117,7 +14118,7 @@ function openAdminAssignTeacherClassesModal(trainerId) {
               <p style="color:#bfdbfe; font-size:0.82rem; margin:2px 0 0 0;">${tr.nameKh} (${tr.id}) • គ្រូម្នាក់អាចបង្រៀនច្រើនថ្នាក់</p>
             </div>
           </div>
-          <button class="modal-close-icon" onclick="closeStmsModal()" style="color:#ffffff;">&times;</button>
+          <button class="modal-close-icon" onclick="${dismissFn}" style="color:#ffffff;">&times;</button>
         </div>
         <div class="stms-modal-body" style="padding:22px;">
           <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px 16px; margin-bottom:16px; font-size:0.82rem; color:#1e40af; line-height:1.5;">
@@ -14145,8 +14146,8 @@ function openAdminAssignTeacherClassesModal(trainerId) {
           </div>
 
           <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #e2e8f0; padding-top:16px;">
-            <button class="btn btn-outline" onclick="closeStmsModal()">បោះបង់</button>
-            <button class="btn btn-primary" onclick="saveAdminAssignTeacherClasses('${tr.id}')">
+            <button class="btn btn-outline" onclick="${dismissFn}">${returnToMonitoring ? 'ត្រឡប់ក្រោយ' : 'បោះបង់'}</button>
+            <button class="btn btn-primary" onclick="saveAdminAssignTeacherClasses('${escapeHtml(tr.id)}', ${Boolean(returnToMonitoring)})">
               <i class="fas fa-save"></i> រក្សាទុកការកំណត់
             </button>
           </div>
@@ -14184,7 +14185,7 @@ function toggleAllAdminClassCheckboxes(select = true) {
 }
 window.toggleAllAdminClassCheckboxes = toggleAllAdminClassCheckboxes;
 
-function saveAdminAssignTeacherClasses(trainerId) {
+function saveAdminAssignTeacherClasses(trainerId, returnToMonitoring = false) {
   const tr = (stmsData.users || []).find(u => u.id === trainerId);
   if (!tr) return;
 
@@ -14204,6 +14205,11 @@ function saveAdminAssignTeacherClasses(trainerId) {
     renderTrainersView(document.getElementById('mainContentArea'));
   } else if (currentView === 'trainer-portal') {
     renderTrainerPortalView(document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea'));
+  } else if (currentView === 'admin-portal') {
+    renderAdminPortalView(document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea'));
+  }
+  if (returnToMonitoring) {
+    openAdminTeacherMonitoringModal('manage');
   }
 }
 window.saveAdminAssignTeacherClasses = saveAdminAssignTeacherClasses;
@@ -19314,9 +19320,6 @@ function renderAdminPortalView(container) {
           <button class="btn-hero-action btn-hero-primary" onclick="openAdminAddStudentModal()">
             <i class="fas fa-user-plus"></i> ចុះឈ្មោះសិស្សថ្មី
           </button>
-          <button class="btn-hero-action btn-hero-glass" onclick="openAdminTeacherModal()">
-            <i class="fas fa-chalkboard-teacher"></i> គ្រប់គ្រងគ្រូ
-          </button>
           <button class="btn-hero-action btn-hero-emerald" onclick="openAdminTeacherMonitoringModal()">
             <i class="fas fa-user-check"></i> តាមដានគ្រូបង្រៀន
           </button>
@@ -19334,7 +19337,7 @@ function renderAdminPortalView(container) {
           <div class="hub-card-pattern"></div>
           <div class="hub-card-icon"><i class="fas fa-chalkboard-teacher"></i></div>
           <div class="hub-card-title">តាមដានគ្រូឧទ្ទេស</div>
-          <div class="hub-card-sub">${trainers.length} នាក់ • វត្តមាន &amp; បំពេញការងារ</div>
+          <div class="hub-card-sub">${trainers.length} នាក់ • គ្រប់គ្រង វត្តមាន &amp; បំពេញការងារ</div>
         </div>
 
         <!-- 2. គ្រប់គ្រងគរុនិស្សិត (Blue) -->
@@ -19510,7 +19513,7 @@ function renderAdminPortalView(container) {
             </div>
 
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button class="btn btn-outline" style="flex:1; font-size:0.8rem; height:36px;" onclick="openAdminTeacherModal()">
+              <button class="btn btn-outline" style="flex:1; font-size:0.8rem; height:36px;" onclick="openAdminTeacherMonitoringModal('manage')">
                 <i class="fas fa-chalkboard-teacher"></i> គ្រប់គ្រងគ្រូ
               </button>
               <button class="btn btn-outline" style="flex:1; font-size:0.8rem; height:36px;" onclick="openAdminStudentModal()">
@@ -19571,12 +19574,16 @@ function deleteAdminTeacher(userId) {
   saveData(false);
   sendImmediateStmsDelete('users', delKeys);
   showToast(`🗑️ បានលុបគណនី «${tr.nameKh}» ដោយជោគជ័យ!`, 'info');
+  const hadMonitoringModal = Boolean(document.getElementById('adminTeacherMonitoringModal'));
   if (currentView === 'trainers') {
     renderTrainersView(document.getElementById('mainContentArea'));
   } else if (currentView === 'admin-portal') {
     renderAdminPortalView(document.getElementById('stmsContentViewport') || document.getElementById('mainContentArea'));
   } else {
     navigateView('trainers');
+  }
+  if (hadMonitoringModal) {
+    openAdminTeacherMonitoringModal('manage');
   }
 }
 
@@ -23251,15 +23258,15 @@ function openAdminTeacherMonitoringModal(activeTab = 'attendance') {
 
   const modalHtml = `
     <div class="stms-modal-backdrop" id="adminTeacherMonitoringModal" onclick="if(event.target===this) closeStmsModal()">
-      <div class="stms-modal-dialog" style="max-width:960px; width:95%; max-height:92vh;">
+      <div class="stms-modal-dialog" style="max-width:1060px; width:96%; max-height:92vh;">
         <div class="stms-modal-header" style="background:linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); color:#ffffff; padding:16px 22px;">
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="width:42px; height:42px; border-radius:10px; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; font-size:1.3rem;">
               <i class="fas fa-user-check"></i>
             </div>
             <div>
-              <h3 style="color:#ffffff; font-size:1.15rem; margin:0;">ការតាមដាន និងវាយតម្លៃលើគ្រូបង្រៀន (Teacher Monitoring &amp; Evaluation)</h3>
-              <p style="color:#bfdbfe; font-size:0.82rem; margin:2px 0 0 0;">ផ្ទាំងអធិការកិច្ចរបស់ Admin៖ វត្តមានគ្រូ • ការបង្ហោះមេរៀន/កិច្ចការ • របាយការណ៍បង្រៀនប្រចាំខែ/ឆមាស</p>
+              <h3 style="color:#ffffff; font-size:1.15rem; margin:0;">ការតាមដាន និងគ្រប់គ្រងគ្រូបង្រៀន (Teacher Monitoring &amp; Management)</h3>
+              <p style="color:#bfdbfe; font-size:0.82rem; margin:2px 0 0 0;">ផ្ទាំងអធិការកិច្ចរបស់ Admin៖ វត្តមានគ្រូ • ការបង្ហោះមេរៀន/កិច្ចការ • របាយការណ៍បង្រៀន • គ្រប់គ្រងគ្រូឧទ្ទេស</p>
             </div>
           </div>
           <button class="modal-close-icon" onclick="closeStmsModal()" style="color:#ffffff;">&times;</button>
@@ -23277,10 +23284,14 @@ function openAdminTeacherMonitoringModal(activeTab = 'attendance') {
             <button class="modal-tab-btn ${activeTab==='reports'?'active':''}" onclick="openAdminTeacherMonitoringModal('reports')">
               <i class="fas fa-chart-line"></i> ៣. របាយការណ៍ &amp; វាយតម្លៃប្រសិទ្ធភាព
             </button>
+            <button class="modal-tab-btn ${activeTab==='manage'?'active':''}" onclick="openAdminTeacherMonitoringModal('manage')">
+              <i class="fas fa-chalkboard-teacher"></i> ៤. គ្រប់គ្រងគ្រូ (${trainers.length})
+            </button>
           </div>
 
           ${activeTab === 'attendance' ? renderAdminTeacherAttendanceMonitoringHtml(trainers) :
             activeTab === 'lessons' ? renderAdminTeacherLessonsMonitoringHtml(trainers) :
+            activeTab === 'manage' ? renderAdminTeacherManagementMonitoringHtml(trainers) :
             renderAdminTeacherReportsMonitoringHtml(trainers)}
 
         </div>
@@ -23296,6 +23307,159 @@ function openAdminTeacherMonitoringModal(activeTab = 'attendance') {
   showModal(modalHtml);
 }
 window.openAdminTeacherMonitoringModal = openAdminTeacherMonitoringModal;
+
+// Tab 4: Render Full Teacher Management Inside Teacher Monitoring Modal
+function renderAdminTeacherManagementMonitoringHtml(trainers) {
+  const subjects = (Array.isArray(stmsData.subjects) && stmsData.subjects.length > 0)
+    ? stmsData.subjects
+    : (typeof KTPTTC_ALL_SUBJECTS !== 'undefined' ? KTPTTC_ALL_SUBJECTS : []);
+  const femaleCount = trainers.filter(t => t.gender === 'ស្រី' || (t.nameKh && t.nameKh.includes('ស្រី'))).length;
+
+  return `
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <select id="monTrnSubjectFilter" class="form-input" style="height:36px; font-size:0.82rem; min-width:190px; padding:0 10px;" onchange="filterMonitoringTeachersTable()">
+            <option value="all">មុខវិជ្ជាទាំងអស់ (${trainers.length})</option>
+            ${subjects.map(s => `<option value="${escapeHtml(s.code)}">${escapeHtml(s.code)} - ${escapeHtml(s.nameKh)}</option>`).join('')}
+          </select>
+          <input type="text" id="monTrnSearchInput" class="form-input" style="height:36px; font-size:0.82rem; min-width:210px; padding:0 12px;" placeholder="ស្វែងរកឈ្មោះ អត្តលេខ ទូរស័ព្ទ..." oninput="filterMonitoringTeachersTable()">
+          <span id="monTrnVisibleCount" style="font-size:0.8rem; background:#eff6ff; color:#1e40af; padding:5px 12px; border-radius:20px; font-weight:700;">
+            ${trainers.length} នាក់ (ស្រី ${femaleCount})
+          </span>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" onclick="openAdminAddTeacherModal()" style="height:34px; font-size:0.8rem; padding:0 12px; display:inline-flex; align-items:center; gap:5px;">
+            <i class="fas fa-user-plus"></i> ចុះឈ្មោះគ្រូថ្មី
+          </button>
+          <button type="button" class="btn btn-outline" onclick="viewStaffCard()" style="height:34px; font-size:0.8rem; padding:0 10px; border-color:#2563eb; color:#1d4ed8; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+            <i class="fas fa-id-card"></i> ប័ណ្ណគ្រូ
+          </button>
+          <button type="button" class="btn btn-primary" onclick="openBatchStaffIdCardsModal()" style="height:34px; font-size:0.8rem; padding:0 10px; background:#0284c7; border-color:#0284c7; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+            <i class="fas fa-th"></i> បោះពុម្ព 10/A4
+          </button>
+          <button type="button" class="btn btn-outline" onclick="openAdminSubjectsCatalogModal()" style="height:34px; font-size:0.8rem; padding:0 10px; border-color:#8b5cf6; color:#7c3aed; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+            <i class="fas fa-book"></i> មុខវិជ្ជា
+          </button>
+          <button type="button" class="btn btn-outline" onclick="closeStmsModal(); openBulkImportModal('teacher');" style="height:34px; font-size:0.8rem; padding:0 10px; border-color:#10b981; color:#059669; font-weight:700; display:inline-flex; align-items:center; gap:5px;">
+            <i class="fas fa-file-excel"></i> Excel / CSV
+          </button>
+          <button type="button" class="btn btn-outline" onclick="closeStmsModal(); navigateView('trainers');" style="height:34px; font-size:0.8rem; padding:0 10px; font-weight:700; display:inline-flex; align-items:center; gap:5px;" title="បើកតារាងគ្រប់គ្រងគ្រូឧទ្ទេសពេញលេញ">
+            <i class="fas fa-expand"></i> តារាងពេញលេញ
+          </button>
+        </div>
+      </div>
+
+      <div class="data-table-responsive" style="border:1px solid #e2e8f0; border-radius:10px; overflow-x:auto;">
+        <table class="stms-table" id="monitoringTrainersTable" style="width:100%; border-collapse:collapse; font-size:0.82rem;">
+          <thead style="background:#f8fafc; border-bottom:2px solid #e2e8f0;">
+            <tr>
+              <th style="padding:10px; text-align:center; width:44px;">ល.រ</th>
+              <th style="padding:10px; width:115px;">អត្តលេខ</th>
+              <th style="padding:10px; min-width:185px;">គោត្តនាម និងនាម</th>
+              <th style="padding:10px; text-align:center; width:56px;">ភេទ</th>
+              <th style="padding:10px; min-width:155px;">មុខវិជ្ជាទទួលបន្ទុក</th>
+              <th style="padding:10px; min-width:160px;">ថ្នាក់បង្រៀន</th>
+              <th style="padding:10px; min-width:130px;">ទូរស័ព្ទ &amp; គណនី</th>
+              <th style="padding:10px; text-align:center; width:112px;">សកម្មភាព</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${trainers.length === 0 ? `
+              <tr data-empty-row="true">
+                <td colspan="8" style="text-align:center; padding:42px 20px; color:#64748b;">
+                  <i class="fas fa-chalkboard-teacher fa-2x" style="color:#cbd5e1; margin-bottom:10px; display:block;"></i>
+                  <div style="font-size:0.95rem; font-weight:700; color:#1e3a8a; margin-bottom:10px;">មិនទាន់មានទិន្នន័យគ្រូឧទ្ទេសនៅឡើយទេ</div>
+                  <button type="button" class="btn btn-primary" onclick="openAdminAddTeacherModal()"><i class="fas fa-user-plus"></i> ចុះឈ្មោះគ្រូថ្មី</button>
+                </td>
+              </tr>
+            ` : trainers.map((tr, idx) => {
+              const subj = subjects.find(s => s.code === tr.subject);
+              const genderVal = tr.gender || (tr.nameKh && tr.nameKh.includes('ស្រី') ? 'ស្រី' : 'ប្រុស');
+              const trClasses = typeof getTrainerAssignedClasses === 'function' ? getTrainerAssignedClasses(tr) : (tr.assignedClasses || tr.classes || []);
+              const trPhoto = typeof getUserPhoto === 'function' ? getUserPhoto(tr) : (tr.photo || '');
+              const assignedCodes = typeof getTrainerAssignedSubjectCodes === 'function' ? getTrainerAssignedSubjectCodes(tr) : [tr.subject].filter(Boolean);
+
+              return `
+                <tr style="border-bottom:1px solid #f1f5f9;" data-subject="${escapeHtml(tr.subject || '')}" data-subjects="${escapeHtml(assignedCodes.join(','))}" data-gender="${escapeHtml(genderVal)}">
+                  <td style="padding:10px; text-align:center; font-weight:700; color:#64748b;">${idx + 1}</td>
+                  <td style="padding:10px;"><span class="roster-id-tag">${escapeHtml(tr.id || '-')}</span></td>
+                  <td style="padding:10px;">
+                    <div style="display:flex; align-items:center; gap:9px;">
+                      <div class="roster-student-avatar" style="flex-shrink:0;">
+                        ${trPhoto ? `<img src="${escapeHtml(trPhoto)}" alt="${escapeHtml(tr.nameKh || '')}" onerror="this.outerHTML='👨‍🏫'">` : (genderVal === 'ស្រី' ? '👩‍🏫' : '👨‍🏫')}
+                      </div>
+                      <div>
+                        <strong style="color:#0f172a;">${escapeHtml(tr.nameKh || '-')}</strong>
+                        <div style="font-size:0.73rem; color:#64748b;">${escapeHtml(tr.nameEn || tr.qualification || 'គ្រូឧទ្ទេស')}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td style="padding:10px; text-align:center;">${escapeHtml(genderVal)}</td>
+                  <td style="padding:10px;">
+                    <span class="badge" style="background:#eff6ff; color:#1e40af; font-size:0.75rem;">
+                      ${escapeHtml(subj ? `${subj.code} • ${subj.nameKh}` : (tr.subject || '-'))}
+                    </span>
+                  </td>
+                  <td style="padding:10px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
+                      ${trClasses.length > 0
+                        ? trClasses.map(c => `<span style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:0.72rem; font-weight:700; padding:1px 6px; border-radius:10px;">${escapeHtml(c)}</span>`).join('')
+                        : `<span style="color:#94a3b8; font-size:0.74rem;">គ្រប់ថ្នាក់</span>`}
+                      <button type="button" onclick="openAdminAssignTeacherClassesModal('${escapeHtml(tr.id)}', true)" style="background:#f8fafc; border:1px solid #cbd5e1; color:#2563eb; border-radius:6px; cursor:pointer; font-size:0.72rem; padding:2px 6px; font-weight:600;" title="កំណត់ថ្នាក់បង្រៀន">
+                        <i class="fas fa-edit"></i> កំណត់ថ្នាក់
+                      </button>
+                    </div>
+                  </td>
+                  <td style="padding:10px;">
+                    <div style="font-size:0.78rem; color:#334155;">${escapeHtml(tr.phone || '-')}</div>
+                    <code style="background:#f1f5f9; padding:1px 6px; border-radius:4px; font-size:0.72rem; font-weight:700; color:#0f172a;">${escapeHtml(tr.username || '-')}</code>
+                  </td>
+                  <td style="padding:10px;">
+                    <div class="roster-action-group" style="justify-content:center;">
+                      <button type="button" class="roster-action-btn" style="color:#2563eb; border-color:#93c5fd;" onclick="viewStaffCard('${escapeHtml(tr.id)}')" title="មើលប័ណ្ណសម្គាល់ខ្លួន"><i class="fas fa-id-card"></i></button>
+                      <button type="button" class="roster-action-btn btn-edit-roster" onclick="openAdminEditTeacherModal('${escapeHtml(tr.id)}')" title="កែប្រែព័ត៌មាន"><i class="fas fa-edit"></i></button>
+                      <button type="button" class="roster-action-btn btn-delete-roster" onclick="deleteAdminTeacher('${escapeHtml(tr.id)}')" title="លុបទិន្នន័យ"><i class="fas fa-trash"></i></button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+function filterMonitoringTeachersTable() {
+  const subjSelect = document.getElementById('monTrnSubjectFilter');
+  const searchInput = document.getElementById('monTrnSearchInput');
+  const countBadge = document.getElementById('monTrnVisibleCount');
+  const rows = document.querySelectorAll('#monitoringTrainersTable tbody tr:not([data-empty-row])');
+  const subj = subjSelect ? subjSelect.value : 'all';
+  const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+  let visible = 0;
+  let visibleFemale = 0;
+  rows.forEach(row => {
+    const rowSubj = row.dataset.subject || '';
+    const rowSubjs = (row.dataset.subjects || '').split(',').filter(Boolean);
+    const subjMatch = subj === 'all' || rowSubj === subj || rowSubjs.includes(subj);
+    const textMatch = !query || row.textContent.toLowerCase().includes(query);
+    const show = subjMatch && textMatch;
+    row.style.display = show ? '' : 'none';
+    if (show) {
+      visible += 1;
+      if (row.dataset.gender === 'ស្រី') visibleFemale += 1;
+    }
+  });
+  if (countBadge) {
+    countBadge.textContent = `${visible} នាក់ (ស្រី ${visibleFemale})`;
+  }
+}
+window.filterMonitoringTeachersTable = filterMonitoringTeachersTable;
 
 // Tab 1: Render Teacher Attendance & Teaching Hours Audit
 function renderAdminTeacherAttendanceMonitoringHtml(trainers) {
