@@ -1629,7 +1629,7 @@ function handleLogout() {
     currentUser = null;
     document.body.classList.remove('role-admin', 'role-trainer', 'role-trainee', 'role-staff', 'role-student', 'trainee-mode', 'trainer-mode', 'admin-mode', 'is-admin-session');
     const sidebarAside = document.querySelector('.stms-sidebar') || document.getElementById('stmsSidebar');
-    if (sidebarAside) sidebarAside.style.display = 'flex';
+    if (sidebarAside) sidebarAside.style.display = 'none';
     const navCenterRole = document.getElementById('navCenterRole') || document.querySelector('.nav-center-role');
     if (navCenterRole) navCenterRole.style.display = 'none';
     showLoginScreen();
@@ -1751,62 +1751,13 @@ function switchRole(role, notify = true) {
   }
 }
 
-// Render Sidebar Menu based on Active Role
+// Render Sidebar Menu based on Active Role (permanently suppressed for clean full-width portals)
 function renderSidebar() {
   const sidebarNav = document.getElementById('sidebarNavMenu');
   const sidebarAside = document.querySelector('.stms-sidebar') || document.getElementById('stmsSidebar');
 
-  // Trainee, Trainer & Admin portal: Completely hide sidebar for clean standalone portal
-  if (currentRole === 'trainee' || currentRole === 'trainer' || currentRole === 'admin' || currentView === 'trainee-portal' || currentView === 'trainer-portal' || currentView === 'admin-portal') {
-    if (sidebarAside) sidebarAside.style.display = 'none';
-    if (sidebarNav) sidebarNav.innerHTML = '';
-    return;
-  }
-
-  if (sidebarAside) sidebarAside.style.display = 'flex';
-  if (!sidebarNav) return;
-
-  let menuHtml = '';
-
-  if (currentRole === 'admin') {
-    menuHtml = `
-      <li class="sidebar-label">ទំព័រដើម &amp; ស្ថិតិ</li>
-      <li><a class="sidebar-item-link ${currentView==='dashboard'?'active':''}" onclick="navigateView('dashboard')"><i class="fas fa-th-large"></i> <span>ផ្ទាំងព័ត៌មាន (Dashboard)</span></a></li>
-
-      <li class="sidebar-label">កិច្ចការគ្រូ &amp; គរុនិស្សិត</li>
-      <li><a class="sidebar-item-link ${currentView==='trainees'?'active':''}" onclick="navigateView('trainees')"><i class="fas fa-user-graduate"></i> <span>បញ្ជីរាយនាមសិស្ស</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='trainers'?'active':''}" onclick="navigateView('trainers')"><i class="fas fa-chalkboard-teacher"></i> <span>បញ្ជីរាយនាមគ្រូឧទ្ទេស</span></a></li>
-      <li><a class="sidebar-item-link" href="add-student.html?role=student"><i class="fas fa-user-plus"></i> <span>ចុះឈ្មោះសិស្សថ្មី</span></a></li>
-      <li><a class="sidebar-item-link" href="add-student.html?role=teacher"><i class="fas fa-chalkboard-teacher"></i> <span>ចុះឈ្មោះគ្រូថ្មី</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='requests'?'active':''}" onclick="navigateView('requests')"><i class="fas fa-clipboard-check"></i> <span>សំណើកែប្រែព័ត៌មាន</span></a></li>
-
-      <li class="sidebar-label">កាលវិភាគ &amp; ថ្នាក់រៀន</li>
-      <li><a class="sidebar-item-link ${currentView==='timetable'?'active':''}" onclick="navigateView('timetable')"><i class="fas fa-calendar-alt"></i> <span>កាលវិភាគបង្រៀន</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='cohorts'?'active':''}" onclick="navigateView('cohorts')"><i class="fas fa-school"></i> <span>ជំនាន់ &amp; ថ្នាក់សិក្សា</span></a></li>
-
-      <li class="sidebar-label">វត្តមាន &amp; ការវាយតម្លៃ</li>
-      <li><a class="sidebar-item-link ${currentView==='attendance'?'active':''}" onclick="navigateView('attendance')"><i class="fas fa-calendar-check"></i> <span>គ្រប់គ្រងវត្តមាន</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='grading'?'active':''}" onclick="navigateView('grading')"><i class="fas fa-calculator"></i> <span>ពិន្ទុ &amp; ការវាយតម្លៃ</span></a></li>
-
-      <li class="sidebar-label">ប្រព័ន្ធរដ្ឋបាល</li>
-      <li><a class="sidebar-item-link ${currentView==='backup'?'active':''}" onclick="navigateView('backup')"><i class="fas fa-database"></i> <span>បម្រុងទុក &amp; ស្តារទិន្នន័យ</span></a></li>
-    `;
-  } else if (currentRole === 'trainer') {
-    menuHtml = `
-      <li class="sidebar-label">ទំព័រដើម</li>
-      <li><a class="sidebar-item-link ${currentView==='dashboard'?'active':''}" onclick="navigateView('dashboard')"><i class="fas fa-th-large"></i> <span>ផ្ទាំងព័ត៌មាន (Dashboard)</span></a></li>
-
-      <li class="sidebar-label">ការបង្រៀន &amp; សិស្ស</li>
-      <li><a class="sidebar-item-link ${currentView==='trainees'?'active':''}" onclick="navigateView('trainees')"><i class="fas fa-user-graduate"></i> <span>បញ្ជីរាយនាមសិស្ស</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='trainers'?'active':''}" onclick="navigateView('trainers')"><i class="fas fa-chalkboard-teacher"></i> <span>បញ្ជីរាយនាមគ្រូឧទ្ទេស</span></a></li>
-      <li><a class="sidebar-item-link" href="add-student.html?role=student"><i class="fas fa-user-plus"></i> <span>ចុះឈ្មោះសិស្សថ្មី</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='attendance'?'active':''}" onclick="navigateView('attendance')"><i class="fas fa-calendar-check"></i> <span>ស្រង់វត្តមានសិស្ស</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='grading'?'active':''}" onclick="navigateView('grading')"><i class="fas fa-calculator"></i> <span>បញ្ចូលពិន្ទុតាមមុខវិជ្ជា</span></a></li>
-      <li><a class="sidebar-item-link ${currentView==='timetable'?'active':''}" onclick="navigateView('timetable')"><i class="fas fa-calendar-alt"></i> <span>កាលវិភាគបង្រៀន</span></a></li>
-    `;
-  }
-
-  sidebarNav.innerHTML = menuHtml;
+  if (sidebarAside) sidebarAside.style.display = 'none';
+  if (sidebarNav) sidebarNav.innerHTML = '';
 }
 
 function getStmsViewportContainer() {

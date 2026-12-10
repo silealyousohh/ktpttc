@@ -285,12 +285,12 @@ body {
   overflow: hidden;
 }
 
-/* Sidebar */
+/* Sidebar (Permanently hidden for clean full-width portal without reload flash) */
 .stms-sidebar {
+  display: none !important;
   width: 260px;
   background: var(--bg-sidebar);
   color: var(--text-sidebar);
-  display: flex;
   flex-direction: column;
   justify-content: space-between;
   flex-shrink: 0;
