@@ -2128,59 +2128,115 @@ function notifyDisciplinaryDept() {
 let currentRosterClassFilter = 'all';
 let currentRosterSort = 'default';
 
-function formatDobDisplay(dob) {
-  if (!dob) return '-';
-  if (dob.includes('-')) {
-    const parts = dob.split('-');
-    if (parts.length === 3 && parts[0].length === 4) {
-      return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+function parseDobParts(dob) {
+  const kh = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
+  let s = String(dob == null ? '' : dob).trim();
+  if (!s) return null;
+  kh.forEach((kd, idx) => { s = s.split(kd).join(String(idx)); });
+
+  let y, m, d;
+  let match = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (match) {
+    y = parseInt(match[1], 10);
+    m = parseInt(match[2], 10);
+    d = parseInt(match[3], 10);
+  } else {
+    match = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if (match) {
+      d = parseInt(match[1], 10);
+      m = parseInt(match[2], 10);
+      y = parseInt(match[3], 10);
+    } else {
+      return null;
     }
   }
-  return dob;
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || (dt.getMonth() + 1) !== m || dt.getDate() !== d) return null;
+  return { y, m, d };
+}
+
+function parseDobToIso(dob) {
+  const parts = parseDobParts(dob);
+  if (!parts) return '';
+  return `${parts.y}-${String(parts.m).padStart(2, '0')}-${String(parts.d).padStart(2, '0')}`;
+}
+window.parseDobToIso = parseDobToIso;
+
+function formatDobToDdMmYyyy(dob) {
+  const parts = parseDobParts(dob);
+  if (!parts) return dob ? String(dob).trim() : '';
+  return `${String(parts.d).padStart(2, '0')}-${String(parts.m).padStart(2, '0')}-${parts.y}`;
+}
+window.formatDobToDdMmYyyy = formatDobToDdMmYyyy;
+
+function handleStmsDobTextInput(inputEl, pickerId) {
+  if (!inputEl) return;
+  const raw = String(inputEl.value || '');
+  const kh = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
+  let ascii = raw;
+  kh.forEach((kd, idx) => { ascii = ascii.split(kd).join(String(idx)); });
+  let formatted;
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(ascii.trim())) {
+    formatted = formatDobToDdMmYyyy(ascii);
+  } else {
+    const digits = ascii.replace(/\D/g, '').slice(0, 8);
+    if (digits.length > 4) formatted = `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+    else if (digits.length > 2) formatted = `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    else formatted = digits;
+  }
+  if (inputEl.value !== formatted) inputEl.value = formatted;
+  const pickerEl = pickerId ? document.getElementById(pickerId) : null;
+  if (pickerEl) pickerEl.value = parseDobToIso(formatted) || '';
+}
+window.handleStmsDobTextInput = handleStmsDobTextInput;
+
+function syncStmsPickerToDobText(pickerEl, textId) {
+  if (!pickerEl || !pickerEl.value) return;
+  const textEl = document.getElementById(textId);
+  if (textEl) textEl.value = formatDobToDdMmYyyy(pickerEl.value);
+}
+window.syncStmsPickerToDobText = syncStmsPickerToDobText;
+
+function renderDobInputFieldHtml({ id, value = '', inputClass = 'form-control' } = {}) {
+  const escId = escapeHtml(id);
+  const pickerId = `${id}Picker`;
+  const escPickerId = escapeHtml(pickerId);
+  const disp = formatDobToDdMmYyyy(value || '');
+  const iso = parseDobToIso(value || '');
+  return `
+    <div class="dob-input-wrap">
+      <input type="text" id="${escId}" class="${escapeHtml(inputClass)} dob-text-input" inputmode="numeric" maxlength="10"
+        placeholder="dd-mm-yyyy" autocomplete="off" value="${escapeHtml(disp)}"
+        oninput="handleStmsDobTextInput(this, '${escPickerId}')"
+        onblur="if(this.value.trim()){ const v=parseDobToIso(this.value); if(v) this.value=formatDobToDdMmYyyy(v); }">
+      <span class="dob-calendar-trigger" title="ជ្រើសរើសថ្ងៃខែឆ្នាំកំណើតពីប្រតិទិន">
+        <i class="far fa-calendar-alt"></i>
+        <input type="date" id="${escPickerId}" tabindex="-1" value="${escapeHtml(iso)}" aria-label="ជ្រើសរើសថ្ងៃខែឆ្នាំកំណើត"
+          onchange="syncStmsPickerToDobText(this, '${escId}')">
+      </span>
+    </div>
+  `;
+}
+window.renderDobInputFieldHtml = renderDobInputFieldHtml;
+
+function formatDobDisplay(dob) {
+  if (!dob) return '-';
+  const formatted = formatDobToDdMmYyyy(dob);
+  return formatted || '-';
 }
 
 function calculateAgeFromDob(dob) {
-  if (!dob) return '-';
-  let d, m, y;
-  if (dob.includes('-')) {
-    const parts = dob.split('-');
-    if (parts.length === 3) {
-      if (parts[0].length === 4) {
-        y = parseInt(parts[0], 10);
-        m = parseInt(parts[1], 10) - 1;
-        d = parseInt(parts[2], 10);
-      } else {
-        d = parseInt(parts[0], 10);
-        m = parseInt(parts[1], 10) - 1;
-        y = parseInt(parts[2], 10);
-      }
-    }
-  } else if (dob.includes('/')) {
-    const parts = dob.split('/');
-    if (parts.length === 3) {
-      if (parts[2].length === 4) {
-        d = parseInt(parts[0], 10);
-        m = parseInt(parts[1], 10) - 1;
-        y = parseInt(parts[2], 10);
-      } else if (parts[0].length === 4) {
-        y = parseInt(parts[0], 10);
-        m = parseInt(parts[1], 10) - 1;
-        d = parseInt(parts[2], 10);
-      }
-    }
+  const parts = parseDobParts(dob);
+  if (!parts) return '-';
+  const now = new Date();
+  const currentYear = Math.max(now.getFullYear(), 2026);
+  let age = currentYear - parts.y;
+  const curMonth = now.getMonth() + 1;
+  if (curMonth < parts.m || (curMonth === parts.m && now.getDate() < parts.d)) {
+    age--;
   }
-  if (y && !isNaN(y)) {
-    const now = new Date();
-    const currentYear = Math.max(now.getFullYear(), 2026);
-    let age = currentYear - y;
-    if (m !== undefined && !isNaN(m)) {
-      if (now.getMonth() < m || (now.getMonth() === m && now.getDate() < (d || 1))) {
-        age--;
-      }
-    }
-    return age > 0 ? age : '-';
-  }
-  return '-';
+  return age > 0 ? age : '-';
 }
 
 function formatBirthplaceDisplay(t) {
@@ -2695,7 +2751,7 @@ function renderTrainersView(container) {
               const subj = subjects.find(s => s.code === tr.subject);
               const ageVal = tr.age || calculateAgeFromDob(tr.dob || '1985-05-15');
               const genderVal = tr.gender || (tr.nameKh && tr.nameKh.includes('ស្រី') ? 'ស្រី' : 'ប្រុស');
-              const dobVal = tr.dob ? formatDobDisplay(tr.dob) : '15/05/1985';
+              const dobVal = tr.dob ? formatDobDisplay(tr.dob) : '15-05-1985';
               const pobVal = tr.pob || (typeof tr.birthplace === 'object' ? formatBirthplaceDisplay(tr) : tr.birthplace) || 'ខេត្តក្រចេះ';
               const qualVal = tr.qualification || 'អនុបណ្ឌិតគរុកោសល្យ';
               const trClasses = typeof getTrainerAssignedClasses === 'function' ? getTrainerAssignedClasses(tr) : (tr.assignedClasses || tr.classes || []);
@@ -2891,7 +2947,8 @@ function submitEnrollForm() {
   const nameKh = document.getElementById('enrollNameKh').value.trim();
   const nameEn = document.getElementById('enrollNameEn').value.trim();
   const gender = document.getElementById('enrollGender').value;
-  const dob = document.getElementById('enrollDob').value;
+  const dobRaw = document.getElementById('enrollDob').value;
+  const dob = parseDobToIso(dobRaw) || dobRaw;
   const phone = document.getElementById('enrollPhone').value.trim();
   const className = document.getElementById('enrollClass').value;
   const trainingType = document.getElementById('enrollType').value;
@@ -12794,7 +12851,7 @@ function processBulkImportFile(file, role) {
             <td style="text-align: center;">
               <span class="badge ${r.gender === 'ស្រី' ? 'badge-female' : 'badge-male'}" style="font-size: 0.72rem;">${r.gender}</span>
             </td>
-            <td style="text-align: center;">${r.dob}</td>
+            <td style="text-align: center;">${formatDobDisplay(r.dob)}</td>
             <td style="text-align: center; font-weight: 600;">${r.age || '-'}</td>
             <td><span class="badge" style="background: #f1f5f9; color: #334155; font-size: 0.72rem;">${isTeacher ? r.subject : r.className}</span></td>
             <td>${isTeacher ? (r.phone || '-') : (r.parentPhone || r.phone || '-')}</td>
@@ -12950,7 +13007,7 @@ function downloadBulkImportTemplate(role, format = 'xlsx') {
       'ហេង សំណាង',
       'Heng Samnang',
       'ប្រុស',
-      '1983-05-12',
+      '12-05-1983',
       '016777888',
       'samnang.heng@ktpttc.edu.kh',
       'ខេត្តក្រចេះ',
@@ -12967,7 +13024,7 @@ function downloadBulkImportTemplate(role, format = 'xlsx') {
       'សុខ សោភា',
       'Sok Sophea',
       'ស្រី',
-      '1987-11-20',
+      '20-11-1987',
       '092333444',
       'sophea.sok@ktpttc.edu.kh',
       'ខេត្តក្រចេះ',
@@ -13092,7 +13149,7 @@ function exportTraineeRosterExcel() {
     return;
   }
   const headers = ['អត្តលេខ', 'គោត្តនាម-នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់រៀន', 'ជំនាន់', 'លេខទូរស័ព្ទ', 'ទីកន្លែងកំណើត', 'ស្ថានភាព'];
-  const rows = stmsData.trainees.map(t => [t.id, t.nameKh, t.gender, t.dob, t.className, t.cohort, t.phone, `"${t.pob}"`, t.status]);
+  const rows = stmsData.trainees.map(t => [t.id, t.nameKh, t.gender, formatDobDisplay(t.dob), t.className, t.cohort, t.phone, `"${t.pob}"`, t.status]);
   const csv = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -19763,7 +19820,8 @@ async function updateAdminTeacher(id, e) {
   const gender = document.getElementById('editTrnGender').value;
   const nameKh = document.getElementById('editTrnNameKh').value.trim();
   const nameEn = document.getElementById('editTrnNameEn').value.trim();
-  const dob = document.getElementById('editTrnDob').value;
+  const rawTrnEditDob = document.getElementById('editTrnDob').value;
+  const dob = parseDobToIso(rawTrnEditDob) || rawTrnEditDob;
   const pob = document.getElementById('editTrnPob').value.trim();
   const subject = document.getElementById('editTrnSubject').value;
   const qualification = document.getElementById('editTrnQual').value.trim();
@@ -19824,7 +19882,8 @@ async function saveAdminTeacher(e) {
   const nameKh = (nameKhEl?.value || '').trim();
   const nameEn = (document.getElementById('trnNameEn')?.value || '').trim();
   const gender = document.getElementById('trnGender')?.value || 'ប្រុស';
-  const dob = document.getElementById('trnDob')?.value || '1985-05-15';
+  const rawTrnDob = document.getElementById('trnDob')?.value || '1985-05-15';
+  const dob = parseDobToIso(rawTrnDob) || rawTrnDob;
   const pob = (document.getElementById('trnPob')?.value || 'ខេត្តក្រចេះ').trim() || 'ខេត្តក្រចេះ';
   const qualification = (document.getElementById('trnQual')?.value || 'បរិញ្ញាបត្រ').trim() || 'បរិញ្ញាបត្រ';
   const phone = (document.getElementById('trnPhone')?.value || '').trim();
@@ -20058,7 +20117,8 @@ function saveAdminStudent(e) {
   const nameKh = document.getElementById('stuNameKh').value.trim();
   const nameEn = document.getElementById('stuNameEn').value.trim();
   const gender = document.getElementById('stuGender').value;
-  const dob = document.getElementById('stuDob').value;
+  const rawStuDob = document.getElementById('stuDob').value;
+  const dob = parseDobToIso(rawStuDob) || rawStuDob;
   const phone = document.getElementById('stuPhone').value.trim();
   const className = document.getElementById('stuClass').value;
   const cohort = document.getElementById('stuCohort').value.trim();
@@ -20155,8 +20215,8 @@ function openAdminEditStudentModal(id) {
 
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
               <div>
-                <label style="font-size:0.8rem; font-weight:700; color:#1e3a8a;">ថ្ងៃខែឆ្នាំកំណើត</label>
-                <input type="date" id="editStuDob" class="form-control" value="${t.dob || '2001-01-01'}">
+                <label style="font-size:0.8rem; font-weight:700; color:#1e3a8a;">ថ្ងៃខែឆ្នាំកំណើត (dd-mm-yyyy)</label>
+                ${renderDobInputFieldHtml({ id: 'editStuDob', value: t.dob || '2001-01-01', inputClass: 'form-control' })}
               </div>
               <div>
                 <label style="font-size:0.8rem; font-weight:700; color:#1e3a8a;">លេខទូរស័ព្ទ</label>
@@ -20192,7 +20252,15 @@ function updateAdminStudent(id, e) {
   t.nameKh = document.getElementById('editStuNameKh').value.trim();
   t.nameEn = document.getElementById('editStuNameEn').value.trim();
   t.gender = document.getElementById('editStuGender').value;
-  t.dob = document.getElementById('editStuDob').value;
+  const editStuDobEl = document.getElementById('editStuDob');
+  const rawEditStuDob = (editStuDobEl?.value || '').trim();
+  const parsedEditStuDob = rawEditStuDob ? parseDobToIso(rawEditStuDob) : '';
+  if (rawEditStuDob && !parsedEditStuDob) {
+    showToast('⚠️ សូមបញ្ចូលថ្ងៃខែឆ្នាំកំណើតជាទម្រង់ dd-mm-yyyy (ឧ. 01-01-2001)!', 'warning');
+    if (editStuDobEl) editStuDobEl.focus();
+    return;
+  }
+  t.dob = parsedEditStuDob || t.dob;
   t.phone = document.getElementById('editStuPhone').value.trim();
   t.className = document.getElementById('editStuClass').value.trim();
 
@@ -24488,8 +24556,8 @@ function openProfileSettingsModal(activeTab = 'general') {
               ${role === 'trainee' ? `
                 <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
                   <div>
-                    <label class="form-label" style="font-weight:700;">ថ្ងៃខែឆ្នាំកំណើត</label>
-                    <input type="date" id="profDob" class="form-input" value="${user.dob || '2001-11-16'}" />
+                    <label class="form-label" style="font-weight:700;">ថ្ងៃខែឆ្នាំកំណើត (dd-mm-yyyy)</label>
+                    ${renderDobInputFieldHtml({ id: 'profDob', value: user.dob || '2001-11-16', inputClass: 'form-input' })}
                   </div>
                   <div>
                     <label class="form-label" style="font-weight:700;">ភេទ</label>
@@ -24652,7 +24720,14 @@ function saveProfileSettings(tab) {
   const nameEn = document.getElementById('profNameEn')?.value.trim();
   const phone = document.getElementById('profPhone')?.value.trim();
   const email = document.getElementById('profEmail')?.value.trim();
-  const dob = document.getElementById('profDob')?.value;
+  const profDobEl = document.getElementById('profDob');
+  const profDobRaw = (profDobEl?.value || '').trim();
+  const dob = profDobRaw ? parseDobToIso(profDobRaw) : '';
+  if (profDobEl && profDobRaw && !dob) {
+    showToast('⚠️ សូមបញ្ចូលថ្ងៃខែឆ្នាំកំណើតជាទម្រង់ dd-mm-yyyy (ឧ. 16-11-2001)!', 'warning');
+    profDobEl.focus();
+    return;
+  }
   const gender = document.getElementById('profGender')?.value;
 
   if (!nameKh) {

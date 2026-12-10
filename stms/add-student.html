@@ -386,6 +386,50 @@
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
     }
 
+    .dob-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
+    .dob-input-wrap .dob-text-input {
+      padding-right: 40px;
+      letter-spacing: 0.3px;
+    }
+
+    .dob-calendar-trigger {
+      position: absolute;
+      right: 6px;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #2563eb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .dob-calendar-trigger:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+
+    .dob-calendar-trigger input[type="date"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      font-size: 24px;
+    }
+
     .form-control[readonly] {
       background: #f1f5f9;
       color: #475569;
@@ -709,9 +753,18 @@
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label" for="regDob">ថ្ងៃខែឆ្នាំកំណើត<span class="required">*</span></label>
-                  <input type="date" id="regDob" class="form-control"
-                    onchange="calculateAgeFromDob(this.value, 'regAge')">
+                  <label class="form-label" for="regDob">ថ្ងៃខែឆ្នាំកំណើត (dd-mm-yyyy)<span class="required">*</span></label>
+                  <div class="dob-input-wrap">
+                    <input type="text" id="regDob" class="form-control dob-text-input" inputmode="numeric" maxlength="10"
+                      placeholder="dd-mm-yyyy" autocomplete="off"
+                      oninput="handleDobTextInput(this, 'regAge', 'regDobPicker')"
+                      onblur="finalizeDobTextInput(this, 'regAge', 'regDobPicker')">
+                    <span class="dob-calendar-trigger" title="ជ្រើសរើសថ្ងៃខែឆ្នាំកំណើតពីប្រតិទិន">
+                      <i class="far fa-calendar-alt"></i>
+                      <input type="date" id="regDobPicker" tabindex="-1" aria-label="ជ្រើសរើសថ្ងៃខែឆ្នាំកំណើតសិស្ស"
+                        onchange="syncPickerToDobText(this, 'regDob', 'regAge')">
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -861,9 +914,18 @@
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label" for="regTeacherDob">ថ្ងៃខែឆ្នាំកំណើត<span class="required">*</span></label>
-                  <input type="date" id="regTeacherDob" class="form-control"
-                    onchange="calculateAgeFromDob(this.value, 'regTeacherAge')">
+                  <label class="form-label" for="regTeacherDob">ថ្ងៃខែឆ្នាំកំណើត (dd-mm-yyyy)<span class="required">*</span></label>
+                  <div class="dob-input-wrap">
+                    <input type="text" id="regTeacherDob" class="form-control dob-text-input" inputmode="numeric" maxlength="10"
+                      placeholder="dd-mm-yyyy" autocomplete="off"
+                      oninput="handleDobTextInput(this, 'regTeacherAge', 'regTeacherDobPicker')"
+                      onblur="finalizeDobTextInput(this, 'regTeacherAge', 'regTeacherDobPicker')">
+                    <span class="dob-calendar-trigger" title="ជ្រើសរើសថ្ងៃខែឆ្នាំកំណើតពីប្រតិទិន">
+                      <i class="far fa-calendar-alt"></i>
+                      <input type="date" id="regTeacherDobPicker" tabindex="-1" aria-label="ជ្រើសរើសថ្ងៃខែឆ្នាំកំណើតគ្រូ"
+                        onchange="syncPickerToDobText(this, 'regTeacherDob', 'regTeacherAge')">
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -1226,7 +1288,7 @@
   <script src="xlsx.full.min.js"></script>
   <script src="cambodia-geo.js?v=5.9"></script>
   <script src="data.js?v=6.4"></script>
-  <script src="add-student.js?v=6.8"></script>
+  <script src="add-student.js?v=6.9"></script>
 </body>
 
 </html>

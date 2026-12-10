@@ -1265,8 +1265,11 @@ function checkEditMode() {
       if (document.getElementById('regTeacherNameEn')) document.getElementById('regTeacherNameEn').value = tr.nameEn || '';
       if (document.getElementById('regTeacherGender')) document.getElementById('regTeacherGender').value = tr.gender || 'ប្រុស';
       if (document.getElementById('regTeacherDob')) {
-        document.getElementById('regTeacherDob').value = tr.dob || '1985-05-15';
-        calculateAgeFromDob(tr.dob || '1985-05-15', 'regTeacherAge');
+        const dobDdMmYyyy = formatDobToDdMmYyyy(tr.dob || '1985-05-15');
+        document.getElementById('regTeacherDob').value = dobDdMmYyyy;
+        const trnPicker = document.getElementById('regTeacherDobPicker');
+        if (trnPicker) trnPicker.value = parseDobToIso(dobDdMmYyyy) || '';
+        calculateAgeFromDob(dobDdMmYyyy, 'regTeacherAge');
       }
       if (document.getElementById('regTeacherPhone')) document.getElementById('regTeacherPhone').value = tr.phone || '';
       if (document.getElementById('regTeacherEmail')) document.getElementById('regTeacherEmail').value = tr.email || '';
@@ -1373,8 +1376,11 @@ function checkEditMode() {
   if (document.getElementById('regNameEn')) document.getElementById('regNameEn').value = s.nameEn || '';
   if (document.getElementById('regGender')) document.getElementById('regGender').value = s.gender || 'ប្រុស';
   if (document.getElementById('regDob')) {
-    document.getElementById('regDob').value = s.dob || '';
-    calculateAgeFromDob(s.dob, 'regAge');
+    const stuDobDdMmYyyy = formatDobToDdMmYyyy(s.dob || '');
+    document.getElementById('regDob').value = stuDobDdMmYyyy;
+    const stuPicker = document.getElementById('regDobPicker');
+    if (stuPicker) stuPicker.value = parseDobToIso(stuDobDdMmYyyy) || '';
+    calculateAgeFromDob(stuDobDdMmYyyy, 'regAge');
   }
   if (document.getElementById('regParentPhone')) document.getElementById('regParentPhone').value = s.parentPhone || s.phone || '';
   if (document.getElementById('regUsername')) {
@@ -1434,22 +1440,122 @@ function checkEditMode() {
   }
 }
 
-// Calculate Age from Date of Birth
+// Unified DOB (dd-mm-yyyy) parsing, formatting & auto-mask helpers
+function toAsciiDigitsStr(val) {
+  const kh = ['០', '១', '២', '៣', '៤', '៥', '៦', '៧', '៨', '៩'];
+  let out = String(val == null ? '' : val);
+  kh.forEach((kd, idx) => { out = out.split(kd).join(String(idx)); });
+  return out;
+}
+
+function isValidCalendarYmd(y, m, d) {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && (dt.getMonth() + 1) === m && dt.getDate() === d;
+}
+
+function parseDobToIso(val) {
+  const s = toAsciiDigitsStr(val).trim();
+  if (!s) return '';
+  let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (m) {
+    const yr = parseInt(m[1], 10), mo = parseInt(m[2], 10), dy = parseInt(m[3], 10);
+    if (isValidCalendarYmd(yr, mo, dy)) {
+      return `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+    }
+    return '';
+  }
+  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (m) {
+    const dy = parseInt(m[1], 10), mo = parseInt(m[2], 10), yr = parseInt(m[3], 10);
+    if (isValidCalendarYmd(yr, mo, dy)) {
+      return `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+    }
+    return '';
+  }
+  return '';
+}
+
+function formatDobToDdMmYyyy(val) {
+  const iso = parseDobToIso(val);
+  if (!iso) return String(val || '').trim();
+  const [y, m, d] = iso.split('-');
+  return `${d}-${m}-${y}`;
+}
+
+function formatDobTypedValue(raw) {
+  const digits = toAsciiDigitsStr(raw).replace(/\D/g, '').slice(0, 8);
+  if (digits.length > 4) return `${digits.slice(0, 2)}-${digits.slice(2, 4)}-${digits.slice(4)}`;
+  if (digits.length > 2) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+  return digits;
+}
+
+function handleDobTextInput(inputEl, ageTargetId, pickerId) {
+  if (!inputEl) return;
+  const raw = String(inputEl.value || '');
+  // If ISO yyyy-mm-dd pasted directly, convert right away to dd-mm-yyyy
+  const formatted = /^\d{4}-\d{1,2}-\d{1,2}$/.test(toAsciiDigitsStr(raw).trim())
+    ? formatDobToDdMmYyyy(raw)
+    : formatDobTypedValue(raw);
+  if (inputEl.value !== formatted) inputEl.value = formatted;
+
+  const iso = parseDobToIso(formatted);
+  const pickerEl = pickerId ? document.getElementById(pickerId) : null;
+  if (pickerEl) pickerEl.value = iso || '';
+  if (ageTargetId) calculateAgeFromDob(iso || formatted, ageTargetId);
+}
+
+function finalizeDobTextInput(inputEl, ageTargetId, pickerId) {
+  if (!inputEl) return;
+  const raw = String(inputEl.value || '').trim();
+  if (!raw) {
+    const ageInput = ageTargetId ? document.getElementById(ageTargetId) : null;
+    if (ageInput) ageInput.value = '';
+    return;
+  }
+  const iso = parseDobToIso(raw);
+  if (iso) {
+    inputEl.value = formatDobToDdMmYyyy(iso);
+    const pickerEl = pickerId ? document.getElementById(pickerId) : null;
+    if (pickerEl) pickerEl.value = iso;
+    if (ageTargetId) calculateAgeFromDob(iso, ageTargetId);
+  }
+}
+
+function syncPickerToDobText(pickerEl, textId, ageTargetId) {
+  if (!pickerEl || !pickerEl.value) return;
+  const textEl = document.getElementById(textId);
+  const formatted = formatDobToDdMmYyyy(pickerEl.value);
+  if (textEl) textEl.value = formatted;
+  if (ageTargetId) calculateAgeFromDob(pickerEl.value, ageTargetId);
+}
+
+window.parseDobToIso = parseDobToIso;
+window.formatDobToDdMmYyyy = formatDobToDdMmYyyy;
+window.handleDobTextInput = handleDobTextInput;
+window.finalizeDobTextInput = finalizeDobTextInput;
+window.syncPickerToDobText = syncPickerToDobText;
+
+// Calculate Age from Date of Birth (supports dd-mm-yyyy, dd/mm/yyyy, and yyyy-mm-dd)
 function calculateAgeFromDob(dobString, targetId = 'regAge') {
   const ageInput = document.getElementById(targetId);
-  if (!dobString || !ageInput) return;
+  if (!ageInput) return;
+  const iso = parseDobToIso(dobString);
+  if (!iso) {
+    ageInput.value = '';
+    return;
+  }
 
-  const dob = new Date(dobString);
+  const [y, m, d] = iso.split('-').map(n => parseInt(n, 10));
   const now = new Date();
-  if (isNaN(dob.getTime())) return;
-
-  let age = now.getFullYear() - dob.getFullYear();
-  const m = now.getMonth() - dob.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) {
+  let age = now.getFullYear() - y;
+  const curMonth = now.getMonth() + 1;
+  if (curMonth < m || (curMonth === m && now.getDate() < d)) {
     age--;
   }
 
-  if (age >= 0 && age < 100) {
+  if (age >= 0 && age < 120) {
     ageInput.value = `${age} ឆ្នាំ`;
   } else {
     ageInput.value = '';
@@ -1783,7 +1889,14 @@ async function handleSaveStudent() {
   const nameKh = document.getElementById('regNameKh')?.value?.trim();
   const nameEn = document.getElementById('regNameEn')?.value?.trim() || '';
   const gender = document.getElementById('regGender')?.value || 'ប្រុស';
-  const dob = document.getElementById('regDob')?.value || '';
+  const dobEl = document.getElementById('regDob');
+  const dobRaw = (dobEl?.value || '').trim();
+  const dob = dobRaw ? parseDobToIso(dobRaw) : '';
+  if (dobRaw && !dob) {
+    showToast('សូមបញ្ចូលថ្ងៃខែឆ្នាំកំណើតសិស្សជាទម្រង់ dd-mm-yyyy (ឧ. 15-05-2005)!', 'error');
+    if (dobEl && typeof dobEl.focus === 'function') dobEl.focus();
+    return;
+  }
   const age = document.getElementById('regAge')?.value || '';
   const parentPhone = document.getElementById('regParentPhone')?.value?.trim() || '';
   const username = (document.getElementById('regUsername')?.value || id).trim().toLowerCase();
@@ -2029,7 +2142,14 @@ async function handleSaveTeacher() {
   const nameKh = (document.getElementById('regTeacherNameKh')?.value || '').trim();
   const nameEn = (document.getElementById('regTeacherNameEn')?.value || '').trim();
   const gender = document.getElementById('regTeacherGender')?.value || 'ប្រុស';
-  const dob = document.getElementById('regTeacherDob')?.value || '1985-05-15';
+  const trDobEl = document.getElementById('regTeacherDob');
+  const trDobRaw = (trDobEl?.value || '').trim();
+  const dob = trDobRaw ? parseDobToIso(trDobRaw) : '1985-05-15';
+  if (trDobRaw && !parseDobToIso(trDobRaw)) {
+    showToast('សូមបញ្ចូលថ្ងៃខែឆ្នាំកំណើតគ្រូជាទម្រង់ dd-mm-yyyy (ឧ. 15-05-1985)!', 'error');
+    if (trDobEl && typeof trDobEl.focus === 'function') trDobEl.focus();
+    return false;
+  }
   const age = document.getElementById('regTeacherAge')?.value || '';
   const phone = (document.getElementById('regTeacherPhone')?.value || '').trim();
   const usernameInput = (document.getElementById('regTeacherUsername')?.value || id || 'trainer').trim().toLowerCase();
@@ -2357,7 +2477,7 @@ function downloadExcelTemplate() {
       'ហេង សំណាង',
       'Heng Samnang',
       'ប្រុស',
-      '1983-05-12',
+      '12-05-1983',
       '016777888',
       'samnang.heng@ktpttc.edu.kh',
       'ខេត្តក្រចេះ',
@@ -2374,7 +2494,7 @@ function downloadExcelTemplate() {
       'សុខ សោភា',
       'Sok Sophea',
       'ស្រី',
-      '1987-11-20',
+      '20-11-1987',
       '092333444',
       'sophea.sok@ktpttc.edu.kh',
       'ខេត្តក្រចេះ',
@@ -2441,7 +2561,7 @@ function downloadExcelTemplate() {
       'កែវ វិសាល',
       'Keo Visal',
       'ប្រុស',
-      '2005-05-12',
+      '12-05-2005',
       '012345678',
       'ខេត្តក្រចេះ',
       'ក្រុងក្រចេះ',
@@ -2461,7 +2581,7 @@ function downloadExcelTemplate() {
       'ចាន់ ធីតា',
       'Chan Thida',
       'ស្រី',
-      '2005-08-25',
+      '25-08-2005',
       '098765432',
       'ខេត្តក្រចេះ',
       'ស្រុកឆ្លូង',
