@@ -143,6 +143,7 @@ function setStmsStaticHeaders(res, filePath) {
     res.setHeader('Cache-Control', 'public, max-age=2592000');
     return;
   }
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   res.setHeader('Cache-Control', 'no-cache, must-revalidate');
 }
 
@@ -939,8 +940,6 @@ async function buildAgentMarkdown(routeKey) {
     '- [About KTPTTC](https://ktpttc.net/about)',
     '- [CPD Training Courses](https://ktpttc.net/cpd)',
     '- [Digital Library](https://ktpttc.net/library/)',
-    '- [Student & Teacher Management System (STMS)](https://ktpttc.net/stms/)',
-    '- [Student Enrollment](https://ktpttc.net/add-student)',
     '- [Contact Us](https://ktpttc.net/contact)',
     '- [Terms of Use](https://ktpttc.net/terms)',
     '- [Privacy Policy](https://ktpttc.net/privacy)',
@@ -1031,7 +1030,7 @@ app.get('/robots.txt', (req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');
   const robotsPath = path.join(__dirname, 'public', 'robots.txt');
   if (fs.existsSync(robotsPath)) return res.sendFile(robotsPath);
-  res.send("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nContent-Signal: search=yes, ai-train=no\n\nSitemap: https://ktpttc.net/sitemap.xml\n");
+  res.send("User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /stms/\nDisallow: /add-student\nDisallow: /add-teacher\nContent-Signal: search=yes, ai-train=no\n\nSitemap: https://ktpttc.net/sitemap.xml\n");
 });
 
 app.get('/llms.txt', (req, res) => {
@@ -1142,7 +1141,6 @@ app.post('/api/mcp', async (req, res) => {
             about: 'https://ktpttc.net/about',
             cpd: 'https://ktpttc.net/cpd',
             library: 'https://ktpttc.net/library/',
-            stms: 'https://ktpttc.net/stms/',
             contact: 'https://ktpttc.net/contact',
             terms: 'https://ktpttc.net/terms',
             privacy: 'https://ktpttc.net/privacy'
@@ -1206,6 +1204,7 @@ app.use((req, res, next) => {
     if (req.path.startsWith('/api/') || req.path === '/api') {
       return next();
     }
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
     return express.static(STMS_DIR, { index: 'index.html', setHeaders: setStmsStaticHeaders })(req, res, () => {
       const stmsPath = path.join(STMS_DIR, 'index.html');
       if (fs.existsSync(stmsPath)) return res.sendFile(stmsPath);
@@ -1218,6 +1217,7 @@ app.use((req, res, next) => {
 // Explicit Static Routing for /stms
 app.use('/stms', express.static(STMS_DIR, { index: 'index.html', setHeaders: setStmsStaticHeaders }));
 app.get(['/stms', '/stms/'], (req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   const stmsPath = path.join(STMS_DIR, 'index.html');
   if (fs.existsSync(stmsPath)) return res.sendFile(stmsPath);
@@ -1230,6 +1230,14 @@ app.get(['/teacher-guide', '/teacher-guide/', '/TeacherGuideApp', '/TeacherGuide
 });
 
 app.get(['/add-student', '/add-student.html', '/TeacherGuideApp/add-student', '/TeacherGuideApp/add-student.html', '/krusmart/add-student', '/stms/add-student', '/stms/add-student.html'], (req, res) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  const qIndex = (req.originalUrl || '').indexOf('?');
+  const qs = qIndex !== -1 ? req.originalUrl.slice(qIndex) : '';
+  const host = (req.headers.host || '').toLowerCase();
+  if (!host.startsWith('stms.') && !req.path.startsWith('/stms/')) {
+    return res.redirect(302, `/stms/add-student.html${qs}`);
+  }
   const stmsAdd = path.join(STMS_DIR, 'add-student.html');
   if (fs.existsSync(stmsAdd)) return res.sendFile(stmsAdd);
   res.redirect('/stms');

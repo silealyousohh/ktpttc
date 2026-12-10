@@ -2,6 +2,9 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /stms/
+Disallow: /add-student
+Disallow: /add-teacher
 Content-Signal: search=yes, ai-train=no
 
 Sitemap: https://ktpttc.net/sitemap.xml

@@ -4,6 +4,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <script>
+    (function enforceStmsRegistrationAuth() {
+      try {
+        const raw = localStorage.getItem('ktpttc_auth_session')
+          || sessionStorage.getItem('ktpttc_current_user')
+          || localStorage.getItem('ktpttc_current_user');
+        const user = raw ? JSON.parse(raw) : null;
+        const role = user && user.role ? String(user.role).toLowerCase() : '';
+        if (role === 'admin' || role === 'trainer') {
+          window.__stmsRegAuthRole = role;
+          return;
+        }
+      } catch (e) {}
+      document.documentElement.style.display = 'none';
+      const host = (window.location.hostname || '').toLowerCase();
+      window.location.replace(host.startsWith('stms.') ? '/' : '/stms/');
+    })();
+  </script>
   <title>ទម្រង់ចុះឈ្មោះ | ប្រព័ន្ធគ្រប់គ្រងការបង្រៀន និងរៀន (KTPTTC)</title>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png?v=2026">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png?v=2026">
@@ -1207,7 +1226,7 @@
   <script src="xlsx.full.min.js"></script>
   <script src="cambodia-geo.js?v=5.9"></script>
   <script src="data.js?v=6.4"></script>
-  <script src="add-student.js?v=6.7"></script>
+  <script src="add-student.js?v=6.8"></script>
 </body>
 
 </html>

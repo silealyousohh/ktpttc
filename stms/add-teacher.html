@@ -2,11 +2,25 @@
 <html lang="km">
 <head>
   <meta charset="UTF-8">
+  <meta name="robots" content="noindex, nofollow">
   <title>ទម្រង់ចុះឈ្មោះគ្រូឧទ្ទេស | KTPTTC STMS</title>
   <script>
-    const params = new URLSearchParams(window.location.search);
-    params.set('role', 'teacher');
-    window.location.replace('add-student.html?' + params.toString());
+    (function () {
+      try {
+        const raw = localStorage.getItem('ktpttc_auth_session')
+          || sessionStorage.getItem('ktpttc_current_user')
+          || localStorage.getItem('ktpttc_current_user');
+        const user = raw ? JSON.parse(raw) : null;
+        if (user && String(user.role || '').toLowerCase() === 'admin') {
+          const params = new URLSearchParams(window.location.search);
+          params.set('role', 'teacher');
+          window.location.replace('add-student.html?' + params.toString());
+          return;
+        }
+      } catch (e) {}
+      const host = (window.location.hostname || '').toLowerCase();
+      window.location.replace(host.startsWith('stms.') ? '/' : '/stms/');
+    })();
   </script>
 </head>
 <body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; background: #f8fafc; color: #1e3a8a;">

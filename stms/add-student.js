@@ -8,7 +8,32 @@ let currentRegistrationRole = 'student'; // 'student' or 'teacher'
 let currentPhotoData = '';
 let pendingRegServerFetch = null;
 
+function getAuthenticatedRegUser() {
+  try {
+    const raw = localStorage.getItem('ktpttc_auth_session')
+      || sessionStorage.getItem('ktpttc_current_user')
+      || localStorage.getItem('ktpttc_current_user');
+    const parsed = raw ? JSON.parse(raw) : null;
+    const role = parsed && parsed.role ? String(parsed.role).toLowerCase() : '';
+    if (role === 'admin' || role === 'trainer') {
+      return { ...parsed, role };
+    }
+  } catch (e) {}
+  return null;
+}
+window.getAuthenticatedRegUser = getAuthenticatedRegUser;
+
 document.addEventListener('DOMContentLoaded', () => {
+  const authUser = getAuthenticatedRegUser();
+  if (!authUser) {
+    if (typeof document !== 'undefined' && document.documentElement && document.documentElement.style) {
+      document.documentElement.style.display = 'none';
+    }
+    const host = (window.location && window.location.hostname ? window.location.hostname : '').toLowerCase();
+    window.location.replace(host.startsWith('stms.') ? '/' : '/stms/');
+    return;
+  }
+
   initCambodiaGeo();
   populateDynamicClasses();
   populateDynamicSubjects();
@@ -23,7 +48,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const teachers = getSavedTeachers();
   const isTeacherId = editId && (editId.startsWith('USR-TRN') || teachers.some(tr => tr.id === editId || tr.username === editId));
 
-  if (roleParam === 'teacher' || roleParam === 'trainer' || isTeacherId) {
+  const tabTrn = document.getElementById('tabModeTeacher');
+  if (authUser.role !== 'admin' && tabTrn) {
+    tabTrn.style.display = 'none';
+  }
+
+  if (authUser.role === 'admin' && (roleParam === 'teacher' || roleParam === 'trainer' || isTeacherId)) {
     switchRegistrationRole('teacher', true);
   } else {
     switchRegistrationRole('student', true);
@@ -379,6 +409,10 @@ function getSavedTeachers() {
 // --------------------------------------------------------------------------
 
 function switchRegistrationRole(role, isInitial = false) {
+  const authUser = getAuthenticatedRegUser();
+  if (role === 'teacher' && (!authUser || authUser.role !== 'admin')) {
+    role = 'student';
+  }
   currentRegistrationRole = role;
 
   const tabStu = document.getElementById('tabModeStudent');

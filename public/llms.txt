@@ -7,8 +7,6 @@
 - [About KTPTTC](https://ktpttc.net/about): History since 1990, leadership/organizational structure, faculty, and educational mandate.
 - [CPD Training Programs](https://ktpttc.net/cpd): Continuing Professional Development and 12+2 / Bachelor+1 teacher training programs.
 - [Digital Library](https://ktpttc.net/library/): Public educational documents, textbooks, curriculum guides, and e-books.
-- [STMS Portal](https://ktpttc.net/stms/): Student & Teacher Management System for timetables, attendance, grades, and digital ID cards.
-- [Registration Form](https://ktpttc.net/add-student): Pre-service trainee and trainer enrollment form.
 - [Contact Us](https://ktpttc.net/contact): Campus location in Kratié City, telephone lines, email, and public inquiry form.
 - [Terms of Use](https://ktpttc.net/terms): Terms governing usage of KTPTTC public web portals and educational resources.
 - [Privacy Policy](https://ktpttc.net/privacy): Data privacy and protection policy for website visitors, trainees, and staff.

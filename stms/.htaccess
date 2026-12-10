@@ -4,6 +4,9 @@ DirectoryIndex index.html
   <FilesMatch "\.(html?|json)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
+  <FilesMatch "\.(html?)$">
+    Header set X-Robots-Tag "noindex, nofollow, noarchive"
+  </FilesMatch>
   <FilesMatch "^(app|data|pptx|add-student)\.js$|^styles\.css$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
